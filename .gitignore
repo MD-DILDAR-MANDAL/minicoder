@@ -1,6 +1,9 @@
 # Intermediate / temporary files
 .tmp/
 
+# Local directives
+directives/
+
 # Environment variables and secrets
 .env
 credentials.json
