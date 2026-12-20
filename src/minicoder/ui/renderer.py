@@ -41,7 +41,9 @@ class RichEventRenderer:
                     f"[dim]── turn {event.iteration} ({event.model}) ──[/dim]"
                 )
         elif isinstance(event, TextDelta):
-            self.console.print(event.text, end="", markup=False, highlight=False)
+            self.console.print(
+                event.text, end="", markup=False, highlight=False
+            )
             self._in_text = True
         elif isinstance(event, ToolCallRequested):
             self._end_text_line()
@@ -49,31 +51,40 @@ class RichEventRenderer:
             if len(args_preview) > 120:
                 args_preview = args_preview[:117] + "..."
             self.console.print(
-                f"[bold cyan]▸ {event.tool_name}[/bold cyan] [dim]{args_preview}[/dim]"
+                f"[bold cyan]▸ {event.tool_name}[/bold cyan] "
+                f"[dim]{args_preview}[/dim]"
             )
         elif isinstance(event, ToolCallDenied):
             self._end_text_line()
             self.console.print(
-                f"[bold yellow]⊘ {event.tool_name} denied[/bold yellow]: {event.reason}"
+                f"[bold yellow]⊘ {event.tool_name} denied[/bold yellow]: "
+                f"{event.reason}"
             )
         elif isinstance(event, ToolResultEvent):
             self._end_text_line()
             if event.is_error:
-                snippet = event.content.splitlines()[0] if event.content else "error"
+                snippet = (
+                    event.content.splitlines()[0] if event.content else "error"
+                )
                 self.console.print(f"  [red]✗ {snippet}[/red]")
             else:
-                first_line = event.content.splitlines()[0] if event.content else "ok"
+                first_line = (
+                    event.content.splitlines()[0] if event.content else "ok"
+                )
                 if len(first_line) > 120:
                     first_line = first_line[:117] + "..."
-                self.console.print(f"  [green]✓[/green] [dim]{first_line}[/dim]")
+                self.console.print(
+                    f"  [green]✓[/green] [dim]{first_line}[/dim]"
+                )
             if event.diff:
                 render_diff(self.console, event.diff)
         elif isinstance(event, ContextCompacted):
             self._end_text_line()
             saved = max(0, event.tokens_before - event.tokens_after)
             self.console.print(
-                f"[dim]↺ compacted context: {event.tokens_before} → {event.tokens_after} "
-                f"est. tok (saved {saved}, dropped {event.dropped_messages} msg)[/dim]"
+                f"[dim]↺ compacted context: {event.tokens_before} → "
+                f"{event.tokens_after} est. tok "
+                f"(saved {saved}, dropped {event.dropped_messages} msg)[/dim]"
             )
         elif isinstance(event, AgentError):
             self._end_text_line()
@@ -82,6 +93,7 @@ class RichEventRenderer:
             self._end_text_line()
             if self.verbose or event.usage.total_tokens > 0:
                 self.console.print(
-                    f"[dim]\\[{event.stop_reason} · {event.iterations} step(s) · "
+                    f"[dim]\\[{event.stop_reason} · "
+                    f"{event.iterations} step(s) · "
                     f"{event.usage.total_tokens} tok][/dim]"
                 )

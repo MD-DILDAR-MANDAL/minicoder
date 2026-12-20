@@ -6,7 +6,11 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.prompt import Prompt
 
-from minicoder.agent.runtime import ApprovalCallback, ApprovalReply, ApprovalRequest
+from minicoder.agent.runtime import (
+    ApprovalCallback,
+    ApprovalReply,
+    ApprovalRequest,
+)
 from minicoder.ui.diffs import render_diff
 
 
@@ -23,7 +27,9 @@ def make_approval_prompt(console: Console) -> ApprovalCallback:
             )
         )
         if request.preview:
-            if request.preview.startswith("--- ") or request.preview.startswith("@@"):
+            if request.preview.startswith("--- ") or request.preview.startswith(
+                "@@"
+            ):
                 render_diff(console, request.preview)
             else:
                 console.print(f"[cyan]{request.preview}[/cyan]")
