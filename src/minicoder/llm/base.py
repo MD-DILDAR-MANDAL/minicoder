@@ -53,6 +53,11 @@ class TextChunk:
 
 
 @dataclass(frozen=True, slots=True)
+class ReasoningChunk:
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
 class ToolCallComplete:
     tool_call: ToolCall
 
@@ -62,7 +67,7 @@ class UsageChunk:
     usage: Usage
 
 
-LLMStreamEvent = TextChunk | ToolCallComplete | UsageChunk
+LLMStreamEvent = TextChunk | ReasoningChunk | ToolCallComplete | UsageChunk
 
 
 class LLMProvider(Protocol):

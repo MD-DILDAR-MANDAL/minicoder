@@ -14,6 +14,7 @@ from minicoder.llm.base import (
     LLMError,
     LLMStreamEvent,
     Message,
+    ReasoningChunk,
     TextChunk,
     ToolCall,
     ToolCallComplete,
@@ -100,12 +101,14 @@ class OpenAICompatProvider:
         model: str,
         api_key: str = "ollama",
         timeout: float = 120.0,
+        reasoning_effort: str | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.api_key = api_key
         self.timeout = timeout
+        self.reasoning_effort = reasoning_effort
         self._transport = transport
 
     async def stream(
@@ -126,6 +129,8 @@ class OpenAICompatProvider:
         if tools:
             body["tools"] = [_serialize_tool(t) for t in tools]
             body["tool_choice"] = "auto"
+        if self.reasoning_effort is not None:
+            body["reasoning_effort"] = self.reasoning_effort
 
         headers = (
             {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
@@ -202,6 +207,13 @@ class OpenAICompatProvider:
                         content = delta.get("content")
                         if isinstance(content, str) and content:
                             yield TextChunk(text=content)
+
+                        # Read `reasoning` (Ollama) or `reasoning_content`.
+                        reasoning = delta.get("reasoning") or delta.get(
+                            "reasoning_content"
+                        )
+                        if isinstance(reasoning, str) and reasoning:
+                            yield ReasoningChunk(text=reasoning)
 
                         tool_deltas = delta.get("tool_calls") or []
                         for item in tool_deltas:
