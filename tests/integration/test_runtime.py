@@ -247,3 +247,28 @@ async def test_runtime_falls_back_to_reasoning_when_content_empty(
         isinstance(e, TextDelta) and e.text == "Summary from reasoning."
         for e in events
     )
+
+
+async def test_runtime_retries_once_on_empty_response(tmp_path: Path) -> None:
+    mock = ScriptedMockProvider(
+        [
+            [],
+            [TextChunk("Recovered summary.")],
+        ]
+    )
+    runtime = AgentRuntime(
+        provider=mock,
+        tools=create_default_registry(),
+        state=ConversationState(system_prompt="sys"),
+        policy=PermissionPolicy(PermissionMode.PLAN),
+        tool_ctx=ToolContext(workspace=tmp_path),
+    )
+
+    events: list[AgentEvent] = []
+    final = await runtime.run_user_turn("summarize", on_event=events.append)
+
+    assert final == "Recovered summary."
+    assert len(mock.calls) == 2
+    assert any(
+        isinstance(e, TurnCompleted) and e.stop_reason == "stop" for e in events
+    )

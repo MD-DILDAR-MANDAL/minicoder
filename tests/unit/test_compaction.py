@@ -77,3 +77,26 @@ def test_compaction_preserves_tool_pair_boundary_when_summarizing() -> None:
     )
     # First non-summary message must not be an orphaned `tool` response.
     assert result.messages[1].role != "tool"
+
+
+def test_compaction_shrinks_oversized_tools_when_few_messages() -> None:
+    msgs = [
+        Message(role="user", content="summarize lib/"),
+        Message(
+            role="assistant",
+            content="",
+            tool_calls=[
+                ToolCall(
+                    id="t1", name="read_file", arguments={"path": "a.dart"}
+                )
+            ],
+        ),
+        Message(
+            role="tool", content="Z" * 4000, tool_call_id="t1", name="read_file"
+        ),
+    ]
+    result = compact_messages(msgs, target_tokens=300, keep_recent=6)
+    assert result.changed
+    assert result.dropped_messages == 0
+    assert result.tokens_after < result.tokens_before
+    assert "compacted" in result.messages[2].content
