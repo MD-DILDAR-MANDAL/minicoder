@@ -21,15 +21,12 @@ class ToolRegistry:
         self._tools: dict[str, Tool] = {}
 
     def register(self, tool: Tool) -> None:
-        """Register a tool instance keyed by its unique name."""
         self._tools[tool.name] = tool
 
     def get(self, name: str) -> Tool | None:
-        """Look up a registered tool by name."""
         return self._tools.get(name)
 
     def specs(self) -> list[ToolSpec]:
-        """Return OpenAI-style specs for all registered tools."""
         return [tool.spec() for tool in self._tools.values()]
 
     def validate_args(
@@ -62,7 +59,6 @@ class ToolRegistry:
 
 
 def create_default_registry() -> ToolRegistry:
-    """Build a registry populated with all core Phase 1 built-in tools."""
     registry = ToolRegistry()
     for tool in (
         ReadFileTool(),

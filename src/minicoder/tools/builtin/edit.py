@@ -45,6 +45,7 @@ class WriteFileTool(Tool):
 
     async def execute(self, args: Any, ctx: ToolContext) -> ToolResult:
         parsed: WriteFileArgs = args
+        # Disallow overwriting the workspace root directory itself.
         target = resolve_workspace_path(
             ctx.workspace, parsed.path, allow_root=False
         )
