@@ -6,7 +6,13 @@ from minicoder.config.settings import Settings
 from minicoder.llm.base import LLMError, LLMProvider
 from minicoder.llm.providers.openai_compat import OpenAICompatProvider
 
-_OPENAI_COMPAT_PROVIDERS = {"ollama", "openai", "openrouter", "vllm", "lmstudio"}
+_OPENAI_COMPAT_PROVIDERS = {
+    "ollama",
+    "openai",
+    "openrouter",
+    "vllm",
+    "lmstudio",
+}
 
 
 def create_provider(settings: Settings) -> LLMProvider:
@@ -20,4 +26,6 @@ def create_provider(settings: Settings) -> LLMProvider:
             timeout=settings.request_timeout,
         )
     supported = ", ".join(sorted(_OPENAI_COMPAT_PROVIDERS))
-    raise LLMError(f"Unsupported provider '{settings.provider}'. Supported: {supported}.")
+    raise LLMError(
+        f"Unsupported provider '{settings.provider}'. Supported: {supported}."
+    )

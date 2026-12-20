@@ -1,4 +1,4 @@
-"""OpenAI-compatible SSE streaming provider (Ollama, vLLM, OpenRouter, OpenAI)."""
+"""OpenAI-compatible SSE provider (Ollama, vLLM, OpenRouter, OpenAI)."""
 
 from __future__ import annotations
 
@@ -71,9 +71,14 @@ def parse_tool_arguments(raw: str) -> dict[str, Any]:
     try:
         parsed = json.loads(stripped)
     except json.JSONDecodeError as exc:
-        raise LLMError(f"Model produced invalid JSON tool arguments: {raw!r}") from exc
+        raise LLMError(
+            f"Model produced invalid JSON tool arguments: {raw!r}"
+        ) from exc
     if not isinstance(parsed, dict):
-        raise LLMError(f"Tool arguments must be a JSON object, got {type(parsed).__name__}.")
+        raise LLMError(
+            "Tool arguments must be a JSON object, "
+            f"got {type(parsed).__name__}."
+        )
     return parsed
 
 
@@ -86,7 +91,7 @@ def _build_connection_error(base_url: str, exc: Exception) -> LLMError:
 
 
 class OpenAICompatProvider:
-    """Streams chat completions and tool calls from any OpenAI-compatible endpoint."""
+    """Streams chat completions from any OpenAI-compatible endpoint."""
 
     def __init__(
         self,
@@ -110,7 +115,7 @@ class OpenAICompatProvider:
         *,
         temperature: float = 0.1,
     ) -> AsyncIterator[LLMStreamEvent]:
-        """Yield normalized text deltas, completed tool calls, and token usage."""
+        """Yield normalized text deltas, tool calls, and token usage."""
         body: dict[str, Any] = {
             "model": self.model,
             "messages": [_serialize_message(m) for m in messages],
@@ -122,7 +127,9 @@ class OpenAICompatProvider:
             body["tools"] = [_serialize_tool(t) for t in tools]
             body["tool_choice"] = "auto"
 
-        headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
+        headers = (
+            {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
+        )
         url = f"{self.base_url}/chat/completions"
 
         partials: dict[int, _PartialToolCall] = {}
@@ -132,15 +139,27 @@ class OpenAICompatProvider:
             transport=self._transport,
         ) as client:
             try:
-                async with client.stream("POST", url, json=body, headers=headers) as response:
+                async with client.stream(
+                    "POST", url, json=body, headers=headers
+                ) as response:
                     if response.status_code >= 400:
-                        raw_error = (await response.aread()).decode("utf-8", errors="replace")
-                        retryable = response.status_code in {408, 429, 500, 502, 503, 504}
+                        raw_error = (await response.aread()).decode(
+                            "utf-8", errors="replace"
+                        )
+                        retryable = response.status_code in {
+                            408,
+                            429,
+                            500,
+                            502,
+                            503,
+                            504,
+                        }
                         hint = ""
                         if response.status_code == 404:
                             hint = f" (Try: `ollama pull {self.model}`)"
                         raise LLMError(
-                            f"LLM HTTP {response.status_code}: {raw_error.strip()}{hint}",
+                            f"LLM HTTP {response.status_code}: "
+                            f"{raw_error.strip()}{hint}",
                             retryable=retryable,
                         )
 
@@ -155,15 +174,23 @@ class OpenAICompatProvider:
                         try:
                             chunk = json.loads(data_str)
                         except json.JSONDecodeError as exc:
-                            raise LLMError(f"Malformed SSE JSON chunk: {data_str!r}") from exc
+                            raise LLMError(
+                                f"Malformed SSE JSON chunk: {data_str!r}"
+                            ) from exc
 
                         usage_data = chunk.get("usage")
                         if isinstance(usage_data, dict):
                             yield UsageChunk(
                                 usage=Usage(
-                                    prompt_tokens=int(usage_data.get("prompt_tokens", 0)),
-                                    completion_tokens=int(usage_data.get("completion_tokens", 0)),
-                                    total_tokens=int(usage_data.get("total_tokens", 0)),
+                                    prompt_tokens=int(
+                                        usage_data.get("prompt_tokens", 0)
+                                    ),
+                                    completion_tokens=int(
+                                        usage_data.get("completion_tokens", 0)
+                                    ),
+                                    total_tokens=int(
+                                        usage_data.get("total_tokens", 0)
+                                    ),
                                 )
                             )
 
@@ -179,7 +206,9 @@ class OpenAICompatProvider:
                         tool_deltas = delta.get("tool_calls") or []
                         for item in tool_deltas:
                             index = int(item.get("index", 0))
-                            partial = partials.setdefault(index, _PartialToolCall())
+                            partial = partials.setdefault(
+                                index, _PartialToolCall()
+                            )
                             call_id = item.get("id")
                             if isinstance(call_id, str) and call_id:
                                 partial.id = call_id
@@ -200,12 +229,16 @@ class OpenAICompatProvider:
             call_id = partial.id or f"call_{uuid.uuid4().hex[:12]}"
             arguments = parse_tool_arguments(partial.arguments_buffer)
             yield ToolCallComplete(
-                tool_call=ToolCall(id=call_id, name=partial.name, arguments=arguments)
+                tool_call=ToolCall(
+                    id=call_id, name=partial.name, arguments=arguments
+                )
             )
 
 
-async def list_ollama_models(native_base_url: str, *, timeout: float = 5.0) -> list[str]:
-    """Query Ollama's native `/api/tags` endpoint and return installed model names."""
+async def list_ollama_models(
+    native_base_url: str, *, timeout: float = 5.0
+) -> list[str]:
+    """Query Ollama `/api/tags` and return installed model names."""
     url = f"{native_base_url.rstrip('/')}/api/tags"
     async with httpx.AsyncClient(timeout=timeout) as client:
         try:
@@ -215,4 +248,6 @@ async def list_ollama_models(native_base_url: str, *, timeout: float = 5.0) -> l
             raise _build_connection_error(native_base_url, exc) from exc
     data = response.json()
     models = data.get("models") or []
-    return [str(m["name"]) for m in models if isinstance(m, dict) and "name" in m]
+    return [
+        str(m["name"]) for m in models if isinstance(m, dict) and "name" in m
+    ]
