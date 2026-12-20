@@ -114,8 +114,19 @@ def compact_messages(
 
     cutoff = _safe_split_index(messages, keep_recent)
     if cutoff == 0:
+        # Fewer than `keep_recent` messages can still blow a 4096-token budget.
+        shrunk, shrunk_changed = _shrink_old_tool_outputs(
+            messages, len(messages)
+        )
+        tokens_after = estimate_messages_tokens(
+            shrunk, system_prompt=system_prompt, tools=tools
+        )
         return CompactionResult(
-            messages, tokens_before, tokens_before, 0, changed=False
+            shrunk,
+            tokens_before,
+            tokens_after,
+            dropped_messages=0,
+            changed=shrunk_changed,
         )
 
     shrunk, shrunk_changed = _shrink_old_tool_outputs(messages, cutoff)
