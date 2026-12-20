@@ -113,7 +113,6 @@ class SessionStore:
         session_id: str | None = None,
         title: str = "",
     ) -> str:
-        """Create a new session record and return its id."""
         sid = (
             session_id
             or f"{time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
@@ -132,7 +131,6 @@ class SessionStore:
         return sid
 
     def session_exists(self, session_id: str) -> bool:
-        """Return True if a session with the given id exists."""
         with self._connect() as conn:
             row = conn.execute(
                 "SELECT 1 FROM sessions WHERE id = ?", (session_id,)
@@ -179,6 +177,7 @@ class SessionStore:
             updates = ["updated_at = ?"]
             params: list[object] = [now]
             if title:
+                # Preserve the original session title across compactions.
                 updates.append(
                     "title = CASE WHEN title = '' THEN ? ELSE title END"
                 )

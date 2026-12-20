@@ -23,7 +23,6 @@ class TraceWriter:
         self.path = state_dir / "traces" / f"{self.session_id}.jsonl"
 
     def write(self, event: Any) -> None:
-        """Serialize and append one event record."""
         if not self.enabled:
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)

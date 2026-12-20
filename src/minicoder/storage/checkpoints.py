@@ -114,5 +114,4 @@ class CheckpointStore:
         return entry
 
     def count(self) -> int:
-        """Return how many undo checkpoints are currently recorded."""
         return len(self._read_entries())
