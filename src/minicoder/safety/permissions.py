@@ -45,9 +45,15 @@ _DANGEROUS_COMMAND_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (re.compile(r"\bmkfs(\.\w+)?\b"), "filesystem formatting command"),
     (re.compile(r"\bdd\s+.*\bof=/dev/"), "raw disk write command"),
-    (re.compile(r"\bshutdown\b|\breboot\b|\bpoweroff\b"), "system power command"),
+    (
+        re.compile(r"\bshutdown\b|\breboot\b|\bpoweroff\b"),
+        "system power command",
+    ),
     (re.compile(r":\(\)\s*\{\s*:\|:&\s*\};:"), "fork bomb pattern"),
-    (re.compile(r"\bgit\s+push\s+.*--force\b|\bgit\s+reset\s+--hard\b"), "destructive git command"),
+    (
+        re.compile(r"\bgit\s+push\s+.*--force\b|\bgit\s+reset\s+--hard\b"),
+        "destructive git command",
+    ),
 )
 
 
@@ -60,14 +66,14 @@ def classify_command_danger(command: str) -> str | None:
 
 
 class PermissionPolicy:
-    """Evaluates whether a tool call may run automatically, needs approval, or is denied."""
+    """Evaluates whether a tool call may run, needs approval, or is denied."""
 
     def __init__(self, mode: PermissionMode = PermissionMode.ASK) -> None:
         self.mode = mode
         self._session_allow: set[str] = set()
 
     def allow_for_session(self, tool_name: str) -> None:
-        """Remember user approval for a tool for the remainder of the session."""
+        """Remember user approval for a tool for this session."""
         self._session_allow.add(tool_name)
 
     def evaluate(
@@ -85,7 +91,9 @@ class PermissionPolicy:
             danger = classify_command_danger(command)
             if danger is not None:
                 return PermissionResult(
-                    Decision.DENY if self.mode is PermissionMode.PLAN else Decision.ASK,
+                    Decision.DENY
+                    if self.mode is PermissionMode.PLAN
+                    else Decision.ASK,
                     f"flagged as {danger}",
                 )
 
@@ -104,4 +112,6 @@ class PermissionPolicy:
         if self.mode is PermissionMode.AUTO_EDIT and risk is RiskLevel.WRITE:
             return PermissionResult(Decision.ALLOW, "allowed in auto-edit mode")
 
-        return PermissionResult(Decision.ASK, f"{risk.value} action requires approval")
+        return PermissionResult(
+            Decision.ASK, f"{risk.value} action requires approval"
+        )

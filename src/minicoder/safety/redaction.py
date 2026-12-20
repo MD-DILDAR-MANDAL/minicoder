@@ -9,7 +9,9 @@ _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bAIza[0-9A-Za-z_-]{20,}\b"),
     re.compile(r"\bghp_[A-Za-z0-9]{20,}\b"),
     re.compile(r"\bBearer\s+[A-Za-z0-9._-]{20,}\b"),
-    re.compile(r"(?i)(api[_-]?key|secret|password|token)\s*[:=]\s*['\"]?([^\s'\"]{8,})"),
+    re.compile(
+        r"(?i)(api[_-]?key|secret|password|token)\s*[:=]\s*['\"]?([^\s'\"]{8,})"
+    ),
 )
 
 

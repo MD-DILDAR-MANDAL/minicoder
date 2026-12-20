@@ -9,7 +9,9 @@ class PathSecurityError(ValueError):
     """Raised when a requested path escapes the allowed workspace root."""
 
 
-def resolve_workspace_path(workspace: Path, raw_path: str, *, allow_root: bool = True) -> Path:
+def resolve_workspace_path(
+    workspace: Path, raw_path: str, *, allow_root: bool = True
+) -> Path:
     """Resolve `raw_path` relative to `workspace` and enforce containment."""
     root = workspace.resolve()
     candidate = Path(raw_path).expanduser()
@@ -25,7 +27,9 @@ def resolve_workspace_path(workspace: Path, raw_path: str, *, allow_root: bool =
         ) from exc
 
     if not allow_root and resolved == root:
-        raise PathSecurityError("Operation cannot target the workspace root directory itself.")
+        raise PathSecurityError(
+            "Operation cannot target the workspace root directory itself."
+        )
 
     return resolved
 
