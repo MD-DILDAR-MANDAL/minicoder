@@ -11,14 +11,13 @@ _MESSAGE_OVERHEAD_TOKENS = 4
 
 
 def estimate_text_tokens(text: str) -> int:
-    """Estimate tokens for a string using a ~4 chars/token heuristic."""
+    # Fast offline ~4 chars/token heuristic (avoids tokenizer downloads).
     if not text:
         return 0
     return max(1, (len(text) + _CHARS_PER_TOKEN - 1) // _CHARS_PER_TOKEN)
 
 
 def estimate_message_tokens(message: Message) -> int:
-    """Estimate token usage for a single normalized Message."""
     total = _MESSAGE_OVERHEAD_TOKENS + estimate_text_tokens(message.content)
     for call in message.tool_calls:
         total += 6 + estimate_text_tokens(call.name)

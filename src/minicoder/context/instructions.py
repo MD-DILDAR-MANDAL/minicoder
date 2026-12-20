@@ -34,7 +34,6 @@ def load_workspace_instructions(workspace: Path) -> str:
 
 
 def build_system_prompt(workspace: Path) -> str:
-    """Compose the full system prompt for the current workspace."""
     root = workspace.resolve()
     instructions = load_workspace_instructions(root)
     return f"{_BASE_SYSTEM_PROMPT}\n\nWorkspace root: {root}{instructions}"
