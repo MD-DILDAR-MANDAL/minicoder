@@ -215,6 +215,7 @@ class AgentRuntime:
         turn_prompt_tokens = 0
         turn_completion_tokens = 0
         final_text = ""
+        retried_empty = False
 
         for iteration in range(1, self.max_turns + 1):
             if cancel_event is not None and cancel_event.is_set():
@@ -261,6 +262,20 @@ class AgentRuntime:
                 if reasoning_text.strip():
                     assistant_text = reasoning_text
                     self._emit(on_event, TextDelta(text=reasoning_text))
+                elif not retried_empty:
+                    # Retry once after compacting if Ollama stopped empty.
+                    retried_empty = True
+                    self.compact_context(on_event=on_event, force=True)
+                    self.state.messages.append(
+                        Message(
+                            role="user",
+                            content=(
+                                "Respond concisely using the tool outputs "
+                                "already gathered."
+                            ),
+                        )
+                    )
+                    continue
                 else:
                     self._emit(
                         on_event,
