@@ -70,8 +70,9 @@ async def _handle_slash_command(
         else:
             saved = max(0, result.tokens_before - result.tokens_after)
             console.print(
-                f"[green]Compacted[/green] {result.tokens_before} -> {result.tokens_after} "
-                f"est. tok (saved {saved}, dropped {result.dropped_messages} msg)."
+                f"[green]Compacted[/green] {result.tokens_before} -> "
+                f"{result.tokens_after} est. tok "
+                f"(saved {saved}, dropped {result.dropped_messages} msg)."
             )
     elif cmd == "/usage":
         est = estimate_messages_tokens(
@@ -79,7 +80,10 @@ async def _handle_slash_command(
             system_prompt=runtime.state.system_prompt,
             tools=runtime.tools.specs(),
         )
-        total = runtime.state.total_prompt_tokens + runtime.state.total_completion_tokens
+        total = (
+            runtime.state.total_prompt_tokens
+            + runtime.state.total_completion_tokens
+        )
         console.print(
             f"Session [cyan]{runtime.session_id or 'ephemeral'}[/cyan]: "
             f"{runtime.state.total_prompt_tokens} prompt + "
@@ -90,15 +94,22 @@ async def _handle_slash_command(
         if runtime.session_store is None:
             console.print("[yellow]Session persistence is disabled.[/yellow]")
         else:
-            rows = runtime.session_store.list_sessions(workspace=settings.workspace, limit=10)
+            rows = runtime.session_store.list_sessions(
+                workspace=settings.workspace, limit=10
+            )
             if not rows:
                 console.print("[dim]No saved sessions yet.[/dim]")
             else:
                 for row in rows:
-                    active = " [green](active)[/green]" if row.id == runtime.session_id else ""
+                    active = (
+                        " [green](active)[/green]"
+                        if row.id == runtime.session_id
+                        else ""
+                    )
                     title = row.title or "(empty)"
                     console.print(
-                        f"  - [cyan]{row.id}[/cyan] ({row.message_count} msgs) {title}{active}"
+                        f"  - [cyan]{row.id}[/cyan] "
+                        f"({row.message_count} msgs) {title}{active}"
                     )
     elif cmd == "/resume":
         if not arg:
@@ -114,9 +125,12 @@ async def _handle_slash_command(
                 runtime.session_id = summary.id
                 runtime.state.messages = messages
                 runtime.state.total_prompt_tokens = summary.prompt_tokens
-                runtime.state.total_completion_tokens = summary.completion_tokens
+                runtime.state.total_completion_tokens = (
+                    summary.completion_tokens
+                )
                 console.print(
-                    f"[green]Resumed[/green] {summary.id} ({len(messages)} message(s))."
+                    f"[green]Resumed[/green] {summary.id} "
+                    f"({len(messages)} message(s))."
                 )
     elif cmd == "/undo":
         if runtime.checkpoints is None:
@@ -126,12 +140,18 @@ async def _handle_slash_command(
             if reverted is None:
                 console.print("[dim]Nothing to undo.[/dim]")
             else:
-                label = relative_display(settings.workspace, Path(reverted.target_path))
-                action = "Restored" if reverted.existed else "Removed newly created"
+                label = relative_display(
+                    settings.workspace, Path(reverted.target_path)
+                )
+                action = (
+                    "Restored" if reverted.existed else "Removed newly created"
+                )
                 console.print(f"[green]{action}[/green] {label}")
     elif cmd == "/mode":
         if not arg:
-            console.print(f"Current mode: [bold]{runtime.policy.mode.value}[/bold]")
+            console.print(
+                f"Current mode: [bold]{runtime.policy.mode.value}[/bold]"
+            )
         else:
             try:
                 new_mode = PermissionMode(arg)
@@ -139,10 +159,14 @@ async def _handle_slash_command(
                 console.print(f"Mode set to [bold]{new_mode.value}[/bold]")
             except ValueError:
                 valid = ", ".join(m.value for m in PermissionMode)
-                console.print(f"[red]Invalid mode '{arg}'. Valid: {valid}[/red]")
+                console.print(
+                    f"[red]Invalid mode '{arg}'. Valid: {valid}[/red]"
+                )
     elif cmd == "/model":
         if not arg:
-            console.print(f"Current model: [bold]{runtime.provider.model}[/bold]")
+            console.print(
+                f"Current model: [bold]{runtime.provider.model}[/bold]"
+            )
         else:
             runtime.provider.model = arg
             settings.model = arg
@@ -157,7 +181,11 @@ async def _handle_slash_command(
                 console.print("[yellow]No Ollama models installed.[/yellow]")
             else:
                 for name in models:
-                    marker = " [green](active)[/green]" if name == runtime.provider.model else ""
+                    marker = (
+                        " [green](active)[/green]"
+                        if name == runtime.provider.model
+                        else ""
+                    )
                     console.print(f"  - {name}{marker}")
     else:
         console.print(f"[yellow]Unknown command '{cmd}'. Type /help.[/yellow]")
@@ -172,9 +200,13 @@ async def run_repl(
     console: Console,
 ) -> None:
     """Run the interactive chat loop until EOF or /exit."""
-    session_label = f"  session=[cyan]{runtime.session_id}[/cyan]" if runtime.session_id else ""
+    session_label = (
+        f"  session=[cyan]{runtime.session_id}[/cyan]"
+        if runtime.session_id
+        else ""
+    )
     resumed_note = (
-        f"\n[dim]Loaded {len(runtime.state.messages)} message(s) from session history.[/dim]"
+        f"\n[dim]Loaded {len(runtime.state.messages)} message(s).[/dim]"
         if runtime.state.messages
         else ""
     )
@@ -190,7 +222,9 @@ async def run_repl(
 
     while True:
         try:
-            user_input = await asyncio.to_thread(console.input, "\n[bold green]>[/bold green] ")
+            user_input = await asyncio.to_thread(
+                console.input, "\n[bold green]>[/bold green] "
+            )
         except (EOFError, KeyboardInterrupt):
             console.print("\n[dim]Bye.[/dim]")
             break

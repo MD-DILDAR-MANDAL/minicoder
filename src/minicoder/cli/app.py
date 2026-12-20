@@ -36,7 +36,7 @@ from minicoder.ui.renderer import RichEventRenderer
 
 app = typer.Typer(
     name="minicoder",
-    help="Event-driven, safety-gated CLI coding agent (local Ollama by default).",
+    help="Event-driven, safety-gated CLI coding agent (local Ollama).",
     no_args_is_help=False,
 )
 console = Console()
@@ -52,7 +52,9 @@ def _build_runtime(
     checkpoints = CheckpointStore(settings.state_dir)
     tracer = TraceWriter(settings.state_dir, enabled=settings.trace_enabled)
     session_store = SessionStore(settings.state_dir)
-    state = ConversationState(system_prompt=build_system_prompt(settings.workspace))
+    state = ConversationState(
+        system_prompt=build_system_prompt(settings.workspace)
+    )
 
     target_session_id = resume_id
     if target_session_id is None and continue_last:
@@ -116,24 +118,36 @@ def default(
 
 @app.command()
 def chat(
-    model: Annotated[str | None, typer.Option("--model", "-m", help="Model name.")] = None,
+    model: Annotated[
+        str | None, typer.Option("--model", "-m", help="Model name.")
+    ] = None,
     base_url: Annotated[
-        str | None, typer.Option("--base-url", help="OpenAI-compatible base URL.")
+        str | None,
+        typer.Option("--base-url", help="OpenAI-compatible base URL."),
     ] = None,
     mode: Annotated[
-        PermissionMode | None, typer.Option("--mode", help="plan | ask | auto-edit | yolo")
+        PermissionMode | None,
+        typer.Option("--mode", help="plan | ask | auto-edit | yolo"),
     ] = None,
     workspace: Annotated[
-        Path | None, typer.Option("--workspace", "-w", help="Workspace root directory.")
+        Path | None,
+        typer.Option("--workspace", "-w", help="Workspace root directory."),
     ] = None,
     resume: Annotated[
-        str | None, typer.Option("--resume", "-r", help="Resume a saved session by id.")
+        str | None,
+        typer.Option("--resume", "-r", help="Resume a saved session by id."),
     ] = None,
     continue_last: Annotated[
-        bool, typer.Option("--continue", "-c", help="Resume the most recent session.")
+        bool,
+        typer.Option(
+            "--continue", "-c", help="Resume the most recent session."
+        ),
     ] = False,
     verbose: Annotated[
-        bool, typer.Option("--verbose", "-v", help="Show turn headers and step counts.")
+        bool,
+        typer.Option(
+            "--verbose", "-v", help="Show turn headers and step counts."
+        ),
     ] = False,
 ) -> None:
     """Start an interactive coding session."""
@@ -150,33 +164,55 @@ def chat(
         continue_last=continue_last,
     )
     renderer = RichEventRenderer(console, verbose=verbose)
-    asyncio.run(run_repl(runtime=runtime, settings=settings, renderer=renderer, console=console))
+    asyncio.run(
+        run_repl(
+            runtime=runtime,
+            settings=settings,
+            renderer=renderer,
+            console=console,
+        )
+    )
 
 
 @app.command()
 def run(
-    prompt: Annotated[str, typer.Argument(help="Single task prompt to execute.")],
-    model: Annotated[str | None, typer.Option("--model", "-m", help="Model name.")] = None,
+    prompt: Annotated[
+        str, typer.Argument(help="Single task prompt to execute.")
+    ],
+    model: Annotated[
+        str | None, typer.Option("--model", "-m", help="Model name.")
+    ] = None,
     base_url: Annotated[
-        str | None, typer.Option("--base-url", help="OpenAI-compatible base URL.")
+        str | None,
+        typer.Option("--base-url", help="OpenAI-compatible base URL."),
     ] = None,
     mode: Annotated[
-        PermissionMode | None, typer.Option("--mode", help="plan | ask | auto-edit | yolo")
+        PermissionMode | None,
+        typer.Option("--mode", help="plan | ask | auto-edit | yolo"),
     ] = None,
     workspace: Annotated[
-        Path | None, typer.Option("--workspace", "-w", help="Workspace root directory.")
+        Path | None,
+        typer.Option("--workspace", "-w", help="Workspace root directory."),
     ] = None,
     resume: Annotated[
-        str | None, typer.Option("--resume", "-r", help="Resume a saved session by id.")
+        str | None,
+        typer.Option("--resume", "-r", help="Resume a saved session by id."),
     ] = None,
     continue_last: Annotated[
-        bool, typer.Option("--continue", "-c", help="Resume the most recent session.")
+        bool,
+        typer.Option(
+            "--continue", "-c", help="Resume the most recent session."
+        ),
     ] = False,
     json_output: Annotated[
-        bool, typer.Option("--json", help="Emit structured JSONL events to stdout.")
+        bool,
+        typer.Option("--json", help="Emit structured JSONL events to stdout."),
     ] = False,
     verbose: Annotated[
-        bool, typer.Option("--verbose", "-v", help="Show turn headers and step counts.")
+        bool,
+        typer.Option(
+            "--verbose", "-v", help="Show turn headers and step counts."
+        ),
     ] = False,
 ) -> None:
     """Execute one prompt non-interactively (useful for scripting/CI)."""
@@ -198,14 +234,19 @@ def run(
         record = {"event": type(event).__name__, "data": asdict(event)}
         typer.echo(json.dumps(record, default=str))
 
-    sink = json_sink if json_output else RichEventRenderer(console, verbose=verbose).handle
+    sink = (
+        json_sink
+        if json_output
+        else RichEventRenderer(console, verbose=verbose).handle
+    )
     asyncio.run(runtime.run_user_turn(prompt, on_event=sink))
 
 
 @app.command()
 def models(
     base_url: Annotated[
-        str | None, typer.Option("--base-url", help="Ollama / OpenAI-compatible base URL.")
+        str | None,
+        typer.Option("--base-url", help="Ollama / OpenAI-compatible base URL."),
     ] = None,
 ) -> None:
     """List models installed in local Ollama."""
@@ -218,7 +259,8 @@ def models(
 
     if not installed:
         console.print(
-            "[yellow]No models found. Pull one with: ollama pull qwen3.5:4b[/yellow]"
+            "[yellow]No models found. "
+            "Pull one with: ollama pull qwen3.5:4b[/yellow]"
         )
         return
 
@@ -230,9 +272,12 @@ def models(
 @app.command()
 def sessions(
     workspace: Annotated[
-        Path | None, typer.Option("--workspace", "-w", help="Workspace root directory.")
+        Path | None,
+        typer.Option("--workspace", "-w", help="Workspace root directory."),
     ] = None,
-    limit: Annotated[int, typer.Option("--limit", "-n", help="Max sessions to display.")] = 15,
+    limit: Annotated[
+        int, typer.Option("--limit", "-n", help="Max sessions to display.")
+    ] = 15,
 ) -> None:
     """List saved sessions for the current workspace."""
     settings = load_settings(workspace=workspace)
@@ -250,7 +295,9 @@ def sessions(
     table.add_column("Tokens", justify="right")
     table.add_column("Title")
     for row in rows:
-        updated = time.strftime("%Y-%m-%d %H:%M", time.localtime(row.updated_at))
+        updated = time.strftime(
+            "%Y-%m-%d %H:%M", time.localtime(row.updated_at)
+        )
         total_tok = row.prompt_tokens + row.completion_tokens
         table.add_row(
             row.id,
@@ -266,7 +313,8 @@ def sessions(
 @app.command()
 def doctor(
     workspace: Annotated[
-        Path | None, typer.Option("--workspace", "-w", help="Workspace root directory.")
+        Path | None,
+        typer.Option("--workspace", "-w", help="Workspace root directory."),
     ] = None,
 ) -> None:
     """Check local environment, tools, and Ollama connectivity."""
@@ -278,10 +326,15 @@ def doctor(
     console.print(f"  model     : {settings.model}")
     console.print(f"  mode      : {settings.mode.value}")
 
-    rg_path = shutil.which("rg") or "[yellow]not found (using Python fallback)[/yellow]"
+    rg_path = (
+        shutil.which("rg")
+        or "[yellow]not found (using Python fallback)[/yellow]"
+    )
     console.print(f"  ripgrep   : {rg_path}")
     ollama_bin = shutil.which("ollama")
-    console.print(f"  ollama    : {ollama_bin or '[yellow]not found on PATH[/yellow]'}")
+    console.print(
+        f"  ollama    : {ollama_bin or '[yellow]not found on PATH[/yellow]'}"
+    )
 
     try:
         installed = asyncio.run(list_ollama_models(settings.ollama_native_url))
@@ -289,9 +342,13 @@ def doctor(
         console.print(f"  server    : [red]unreachable ({exc})[/red]")
         return
 
-    console.print(f"  server    : [green]reachable[/green] ({len(installed)} model(s))")
+    console.print(
+        f"  server    : [green]reachable[/green] ({len(installed)} model(s))"
+    )
     if settings.model in installed:
-        console.print(f"  active    : [green]{settings.model} is installed[/green]")
+        console.print(
+            f"  active    : [green]{settings.model} is installed[/green]"
+        )
     else:
         console.print(
             f"  active    : [yellow]{settings.model} not found[/yellow] "
