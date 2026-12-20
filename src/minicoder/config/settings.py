@@ -75,7 +75,7 @@ class Settings(BaseSettings):
 
 
 def load_settings(workspace: Path | None = None, **overrides: Any) -> Settings:
-    """Load settings merging defaults, TOML configs, env/.env, and CLI overrides."""
+    """Load settings from defaults, TOML, env/.env, and CLI overrides."""
     resolved_workspace = (workspace or Path.cwd()).resolve()
 
     toml_values: dict[str, Any] = {}
