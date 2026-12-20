@@ -34,7 +34,10 @@ async def test_openai_compat_streams_text_tool_calls_and_usage() -> None:
                                 {
                                     "index": 0,
                                     "id": "call_1",
-                                    "function": {"name": "read_file", "arguments": '{"pa'},
+                                    "function": {
+                                        "name": "read_file",
+                                        "arguments": '{"pa',
+                                    },
                                 }
                             ]
                         }
@@ -48,7 +51,9 @@ async def test_openai_compat_streams_text_tool_calls_and_usage() -> None:
                             "tool_calls": [
                                 {
                                     "index": 0,
-                                    "function": {"arguments": 'th": "README.md"}'},
+                                    "function": {
+                                        "arguments": 'th": "README.md"}'
+                                    },
                                 }
                             ]
                         }
@@ -57,14 +62,20 @@ async def test_openai_compat_streams_text_tool_calls_and_usage() -> None:
             },
             {
                 "choices": [],
-                "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
+                "usage": {
+                    "prompt_tokens": 10,
+                    "completion_tokens": 5,
+                    "total_tokens": 15,
+                },
             },
         ]
     )
 
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/v1/chat/completions"
-        return httpx.Response(200, content=body, headers={"content-type": "text/event-stream"})
+        return httpx.Response(
+            200, content=body, headers={"content-type": "text/event-stream"}
+        )
 
     provider = OpenAICompatProvider(
         base_url="http://localhost:11434/v1",
@@ -73,10 +84,15 @@ async def test_openai_compat_streams_text_tool_calls_and_usage() -> None:
     )
 
     events = [
-        event async for event in provider.stream([Message(role="user", content="hi")], [])
+        event
+        async for event in provider.stream(
+            [Message(role="user", content="hi")], []
+        )
     ]
     text = "".join(e.text for e in events if isinstance(e, TextChunk))
-    tool_calls = [e.tool_call for e in events if isinstance(e, ToolCallComplete)]
+    tool_calls = [
+        e.tool_call for e in events if isinstance(e, ToolCallComplete)
+    ]
     usages = [e.usage for e in events if isinstance(e, UsageChunk)]
 
     assert text == "Checking file."
@@ -98,5 +114,8 @@ async def test_openai_compat_reports_missing_model_hint() -> None:
 
     with pytest.raises(LLMError, match="ollama pull missing-coder:latest"):
         _ = [
-            e async for e in provider.stream([Message(role="user", content="hi")], [])
+            e
+            async for e in provider.stream(
+                [Message(role="user", content="hi")], []
+            )
         ]

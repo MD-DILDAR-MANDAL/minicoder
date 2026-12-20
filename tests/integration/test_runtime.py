@@ -1,4 +1,4 @@
-"""End-to-end integration test of AgentRuntime using a scripted MockLLMProvider."""
+"""Integration tests for AgentRuntime using a scripted MockLLMProvider."""
 
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -34,7 +34,9 @@ from minicoder.tools.registry import create_default_registry
 class ScriptedMockProvider:
     """Deterministic mock provider replaying pre-recorded response turns."""
 
-    def __init__(self, turns: list[list[LLMStreamEvent]], model: str = "mock-ollama") -> None:
+    def __init__(
+        self, turns: list[list[LLMStreamEvent]], model: str = "mock-ollama"
+    ) -> None:
         self.model = model
         self._turns = list(turns)
         self.calls: list[list[Message]] = []
@@ -52,7 +54,9 @@ class ScriptedMockProvider:
             yield event
 
 
-async def test_runtime_executes_tool_loop_and_records_trace(tmp_path: Path) -> None:
+async def test_runtime_executes_tool_loop_and_records_trace(
+    tmp_path: Path,
+) -> None:
     target = tmp_path / "calc.py"
     target.write_text("VALUE = 1\n", encoding="utf-8")
 
@@ -63,14 +67,26 @@ async def test_runtime_executes_tool_loop_and_records_trace(tmp_path: Path) -> N
                     ToolCall(
                         id="c1",
                         name="edit_file",
-                        arguments={"path": "calc.py", "old_text": "1", "new_text": "42"},
+                        arguments={
+                            "path": "calc.py",
+                            "old_text": "1",
+                            "new_text": "42",
+                        },
                     )
                 ),
-                UsageChunk(Usage(prompt_tokens=10, completion_tokens=5, total_tokens=15)),
+                UsageChunk(
+                    Usage(
+                        prompt_tokens=10, completion_tokens=5, total_tokens=15
+                    )
+                ),
             ],
             [
                 TextChunk("Updated VALUE to 42."),
-                UsageChunk(Usage(prompt_tokens=20, completion_tokens=4, total_tokens=24)),
+                UsageChunk(
+                    Usage(
+                        prompt_tokens=20, completion_tokens=4, total_tokens=24
+                    )
+                ),
             ],
         ]
     )
@@ -90,11 +106,15 @@ async def test_runtime_executes_tool_loop_and_records_trace(tmp_path: Path) -> N
     )
 
     events: list[AgentEvent] = []
-    final = await runtime.run_user_turn("bump VALUE to 42", on_event=events.append)
+    final = await runtime.run_user_turn(
+        "bump VALUE to 42", on_event=events.append
+    )
 
     assert final == "Updated VALUE to 42."
     assert target.read_text(encoding="utf-8") == "VALUE = 42\n"
-    assert any(isinstance(e, ToolResultEvent) and not e.is_error for e in events)
+    assert any(
+        isinstance(e, ToolResultEvent) and not e.is_error for e in events
+    )
     completed = [e for e in events if isinstance(e, TurnCompleted)][-1]
     assert completed.stop_reason == "stop"
     assert completed.iterations == 2
@@ -113,7 +133,10 @@ async def test_runtime_respects_user_denial(tmp_path: Path) -> None:
                     ToolCall(
                         id="c1",
                         name="write_file",
-                        arguments={"path": "keep.txt", "content": "overwritten"},
+                        arguments={
+                            "path": "keep.txt",
+                            "content": "overwritten",
+                        },
                     )
                 )
             ],
@@ -131,14 +154,18 @@ async def test_runtime_respects_user_denial(tmp_path: Path) -> None:
     )
 
     events: list[AgentEvent] = []
-    final = await runtime.run_user_turn("overwrite keep.txt", on_event=events.append)
+    final = await runtime.run_user_turn(
+        "overwrite keep.txt", on_event=events.append
+    )
 
     assert "unchanged" in final
     assert target.read_text(encoding="utf-8") == "original\n"
     assert any(isinstance(e, ToolCallDenied) for e in events)
 
 
-async def test_runtime_persists_session_and_auto_compacts(tmp_path: Path) -> None:
+async def test_runtime_persists_session_and_auto_compacts(
+    tmp_path: Path,
+) -> None:
     state_dir = tmp_path / ".minicoder"
     store = SessionStore(state_dir)
     sid = store.create_session(workspace=tmp_path, model="mock-ollama")
@@ -146,14 +173,22 @@ async def test_runtime_persists_session_and_auto_compacts(tmp_path: Path) -> Non
     state = ConversationState(system_prompt="sys")
     # Seed older history large enough to exceed our tiny test context budget.
     for i in range(6):
-        state.messages.append(Message(role="user", content=f"request {i} " + ("x" * 200)))
-        state.messages.append(Message(role="assistant", content=f"reply {i} " + ("y" * 200)))
+        state.messages.append(
+            Message(role="user", content=f"request {i} " + ("x" * 200))
+        )
+        state.messages.append(
+            Message(role="assistant", content=f"reply {i} " + ("y" * 200))
+        )
 
     mock = ScriptedMockProvider(
         [
             [
                 TextChunk("Remembered!"),
-                UsageChunk(Usage(prompt_tokens=30, completion_tokens=5, total_tokens=35)),
+                UsageChunk(
+                    Usage(
+                        prompt_tokens=30, completion_tokens=5, total_tokens=35
+                    )
+                ),
             ]
         ]
     )
@@ -170,7 +205,9 @@ async def test_runtime_persists_session_and_auto_compacts(tmp_path: Path) -> Non
     )
 
     events: list[AgentEvent] = []
-    final = await runtime.run_user_turn("follow up question", on_event=events.append)
+    final = await runtime.run_user_turn(
+        "follow up question", on_event=events.append
+    )
     assert final == "Remembered!"
     assert any(isinstance(e, ContextCompacted) for e in events)
 
@@ -179,5 +216,7 @@ async def test_runtime_persists_session_and_auto_compacts(tmp_path: Path) -> Non
     summary, persisted_msgs = loaded
     assert summary.prompt_tokens == 30
     assert summary.completion_tokens == 5
-    assert persisted_msgs[0].content.startswith("[Earlier conversation summary]")
+    assert persisted_msgs[0].content.startswith(
+        "[Earlier conversation summary]"
+    )
     assert persisted_msgs[-1].content == "Remembered!"

@@ -16,9 +16,18 @@ def test_session_store_roundtrip_and_resume(tmp_path: Path) -> None:
         Message(
             role="assistant",
             content="",
-            tool_calls=[ToolCall(id="c1", name="read_file", arguments={"path": "calc.py"})],
+            tool_calls=[
+                ToolCall(
+                    id="c1", name="read_file", arguments={"path": "calc.py"}
+                )
+            ],
         ),
-        Message(role="tool", content="VALUE = 1", tool_call_id="c1", name="read_file"),
+        Message(
+            role="tool",
+            content="VALUE = 1",
+            tool_call_id="c1",
+            name="read_file",
+        ),
         Message(role="assistant", content="All done."),
     ]
     store.replace_messages(

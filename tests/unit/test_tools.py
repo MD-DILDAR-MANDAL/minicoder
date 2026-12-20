@@ -65,7 +65,9 @@ async def test_write_new_file_and_undo_removes_it(tmp_path: Path) -> None:
 
 
 async def test_read_and_search_and_shell(tmp_path: Path) -> None:
-    (tmp_path / "notes.txt").write_text("alpha\nbeta needle\ngamma\n", encoding="utf-8")
+    (tmp_path / "notes.txt").write_text(
+        "alpha\nbeta needle\ngamma\n", encoding="utf-8"
+    )
     ctx = ToolContext(workspace=tmp_path)
     registry = create_default_registry()
 
@@ -81,7 +83,9 @@ async def test_read_and_search_and_shell(tmp_path: Path) -> None:
     assert not grep_res.is_error
     assert "beta needle" in grep_res.content
 
-    shell_res = await registry.execute("run_command", {"command": "echo hi"}, ctx)
+    shell_res = await registry.execute(
+        "run_command", {"command": "echo hi"}, ctx
+    )
     assert not shell_res.is_error
     assert "hi" in shell_res.content
 

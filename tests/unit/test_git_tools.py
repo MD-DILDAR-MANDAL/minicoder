@@ -10,12 +10,21 @@ from minicoder.tools.registry import create_default_registry
 def _init_repo(path: Path) -> None:
     subprocess.run(["git", "init"], cwd=path, check=True, capture_output=True)
     subprocess.run(
-        ["git", "config", "user.email", "test@example.com"], cwd=path, check=True
+        ["git", "config", "user.email", "test@example.com"],
+        cwd=path,
+        check=True,
     )
-    subprocess.run(["git", "config", "user.name", "Test User"], cwd=path, check=True)
+    subprocess.run(
+        ["git", "config", "user.name", "Test User"], cwd=path, check=True
+    )
     (path / "app.py").write_text("print('v1')\n", encoding="utf-8")
     subprocess.run(["git", "add", "app.py"], cwd=path, check=True)
-    subprocess.run(["git", "commit", "-m", "initial"], cwd=path, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "commit", "-m", "initial"],
+        cwd=path,
+        check=True,
+        capture_output=True,
+    )
 
 
 async def test_git_tools_status_diff_log(tmp_path: Path) -> None:

@@ -5,7 +5,11 @@ from pathlib import Path
 import pytest
 
 from minicoder.agent.modes import PermissionMode
-from minicoder.safety.paths import PathSecurityError, relative_display, resolve_workspace_path
+from minicoder.safety.paths import (
+    PathSecurityError,
+    relative_display,
+    resolve_workspace_path,
+)
 from minicoder.safety.permissions import Decision, PermissionPolicy, RiskLevel
 from minicoder.safety.redaction import redact_secrets
 
@@ -35,21 +39,40 @@ def test_resolve_workspace_path_blocks_symlink_escape(tmp_path: Path) -> None:
 
 def test_permission_policy_modes() -> None:
     plan = PermissionPolicy(PermissionMode.PLAN)
-    assert plan.evaluate("read_file", RiskLevel.READ, {}).decision is Decision.ALLOW
-    assert plan.evaluate("edit_file", RiskLevel.WRITE, {}).decision is Decision.DENY
-    assert plan.evaluate("run_command", RiskLevel.EXEC, {"command": "ls"}).decision is Decision.DENY
+    assert (
+        plan.evaluate("read_file", RiskLevel.READ, {}).decision
+        is Decision.ALLOW
+    )
+    assert (
+        plan.evaluate("edit_file", RiskLevel.WRITE, {}).decision
+        is Decision.DENY
+    )
+    assert (
+        plan.evaluate("run_command", RiskLevel.EXEC, {"command": "ls"}).decision
+        is Decision.DENY
+    )
 
     auto_edit = PermissionPolicy(PermissionMode.AUTO_EDIT)
-    assert auto_edit.evaluate("edit_file", RiskLevel.WRITE, {}).decision is Decision.ALLOW
     assert (
-        auto_edit.evaluate("run_command", RiskLevel.EXEC, {"command": "pytest"}).decision
+        auto_edit.evaluate("edit_file", RiskLevel.WRITE, {}).decision
+        is Decision.ALLOW
+    )
+    assert (
+        auto_edit.evaluate(
+            "run_command", RiskLevel.EXEC, {"command": "pytest"}
+        ).decision
         is Decision.ASK
     )
 
     ask = PermissionPolicy(PermissionMode.ASK)
-    assert ask.evaluate("write_file", RiskLevel.WRITE, {}).decision is Decision.ASK
+    assert (
+        ask.evaluate("write_file", RiskLevel.WRITE, {}).decision is Decision.ASK
+    )
     ask.allow_for_session("write_file")
-    assert ask.evaluate("write_file", RiskLevel.WRITE, {}).decision is Decision.ALLOW
+    assert (
+        ask.evaluate("write_file", RiskLevel.WRITE, {}).decision
+        is Decision.ALLOW
+    )
 
 
 def test_dangerous_command_flagged_even_in_yolo() -> None:
