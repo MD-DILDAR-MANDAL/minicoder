@@ -18,7 +18,10 @@ class ConversationState:
 
     def all_messages(self) -> list[Message]:
         """Return messages prefixed with the active system prompt."""
-        return [Message(role="system", content=self.system_prompt), *self.messages]
+        return [
+            Message(role="system", content=self.system_prompt),
+            *self.messages,
+        ]
 
     def add_usage(self, usage: Usage) -> None:
         """Accumulate provider-reported token usage."""

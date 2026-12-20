@@ -64,7 +64,7 @@ ApprovalCallback = Callable[[ApprovalRequest], ApprovalReply]
 
 
 class AgentRuntime:
-    """Executes streaming LLM + tool-calling turns without coupling to any UI."""
+    """Executes streaming LLM + tool-calling turns decoupled from any UI."""
 
     def __init__(
         self,
@@ -102,13 +102,14 @@ class AgentRuntime:
         self.compact_threshold = compact_threshold
 
     def persist_session(self) -> None:
-        """Persist current conversation history and token totals to SQLite if enabled."""
+        """Persist history and token totals to SQLite if enabled."""
         if self.session_store is None or self.session_id is None:
             return
         usage = Usage(
             prompt_tokens=self.state.total_prompt_tokens,
             completion_tokens=self.state.total_completion_tokens,
-            total_tokens=self.state.total_prompt_tokens + self.state.total_completion_tokens,
+            total_tokens=self.state.total_prompt_tokens
+            + self.state.total_completion_tokens,
         )
         self.session_store.replace_messages(
             self.session_id,
@@ -123,7 +124,7 @@ class AgentRuntime:
         on_event: EventSink | None = None,
         force: bool = False,
     ) -> CompactionResult:
-        """Compact conversation history when nearing the configured context budget."""
+        """Compact history when nearing the configured context budget."""
         target = int(self.context_window * self.compact_threshold)
         result = compact_messages(
             self.state.messages,
@@ -183,7 +184,11 @@ class AgentRuntime:
                         last_usage = event.usage
                 return "".join(text_parts), tool_calls, last_usage
             except LLMError as exc:
-                if not exc.retryable or emitted_any or attempt >= self.max_retries:
+                if (
+                    not exc.retryable
+                    or emitted_any
+                    or attempt >= self.max_retries
+                ):
                     raise
                 await asyncio.sleep(0.5 * (2**attempt))
                 attempt += 1
@@ -195,7 +200,7 @@ class AgentRuntime:
         on_event: EventSink,
         cancel_event: asyncio.Event | None = None,
     ) -> str:
-        """Process one user request through as many tool-calling iterations as needed."""
+        """Process one user request across as many tool iterations as needed."""
         self.state.messages.append(Message(role="user", content=user_prompt))
         turn_prompt_tokens = 0
         turn_completion_tokens = 0
@@ -208,13 +213,21 @@ class AgentRuntime:
                     completion_tokens=turn_completion_tokens,
                     total_tokens=turn_prompt_tokens + turn_completion_tokens,
                 )
-                self._emit(sink=on_event, event=TurnCompleted(iteration - 1, usage, "cancelled"))
+                self._emit(
+                    sink=on_event,
+                    event=TurnCompleted(iteration - 1, usage, "cancelled"),
+                )
                 return final_text
 
             self.compact_context(on_event=on_event)
-            self._emit(on_event, TurnStarted(iteration=iteration, model=self.provider.model))
+            self._emit(
+                on_event,
+                TurnStarted(iteration=iteration, model=self.provider.model),
+            )
             try:
-                assistant_text, tool_calls, usage = await self._stream_once(on_event)
+                assistant_text, tool_calls, usage = await self._stream_once(
+                    on_event
+                )
             except LLMError as exc:
                 self._emit(on_event, AgentError(message=str(exc)))
                 total = Usage(
@@ -233,7 +246,11 @@ class AgentRuntime:
                 final_text = assistant_text
 
             self.state.messages.append(
-                Message(role="assistant", content=assistant_text, tool_calls=tool_calls)
+                Message(
+                    role="assistant",
+                    content=assistant_text,
+                    tool_calls=tool_calls,
+                )
             )
 
             if not tool_calls:
@@ -258,26 +275,47 @@ class AgentRuntime:
         self._emit(on_event, TurnCompleted(self.max_turns, total, "max_turns"))
         return final_text
 
-    async def _handle_tool_call(self, call: ToolCall, on_event: EventSink) -> None:
+    async def _handle_tool_call(
+        self, call: ToolCall, on_event: EventSink
+    ) -> None:
         self._emit(
             on_event,
-            ToolCallRequested(call_id=call.id, tool_name=call.name, arguments=call.arguments),
+            ToolCallRequested(
+                call_id=call.id, tool_name=call.name, arguments=call.arguments
+            ),
         )
         tool = self.tools.get(call.name)
         if tool is None:
             msg = f"Unknown tool: '{call.name}'."
-            self._emit(on_event, ToolResultEvent(call.id, call.name, msg, is_error=True))
+            self._emit(
+                on_event,
+                ToolResultEvent(call.id, call.name, msg, is_error=True),
+            )
             self.state.messages.append(
-                Message(role="tool", content=msg, tool_call_id=call.id, name=call.name)
+                Message(
+                    role="tool",
+                    content=msg,
+                    tool_call_id=call.id,
+                    name=call.name,
+                )
             )
             return
 
         decision = self.policy.evaluate(call.name, tool.risk, call.arguments)
         if decision.decision is Decision.DENY:
-            self._emit(on_event, ToolCallDenied(call.id, call.name, decision.reason))
-            denial_msg = f"Tool '{call.name}' denied by policy: {decision.reason}."
+            self._emit(
+                on_event, ToolCallDenied(call.id, call.name, decision.reason)
+            )
+            denial_msg = (
+                f"Tool '{call.name}' denied by policy: {decision.reason}."
+            )
             self.state.messages.append(
-                Message(role="tool", content=denial_msg, tool_call_id=call.id, name=call.name)
+                Message(
+                    role="tool",
+                    content=denial_msg,
+                    tool_call_id=call.id,
+                    name=call.name,
+                )
             )
             return
 
@@ -296,7 +334,10 @@ class AgentRuntime:
                 else ApprovalReply.DENY
             )
             if reply is ApprovalReply.DENY:
-                self._emit(on_event, ToolCallDenied(call.id, call.name, "denied by user"))
+                self._emit(
+                    on_event,
+                    ToolCallDenied(call.id, call.name, "denied by user"),
+                )
                 self.state.messages.append(
                     Message(
                         role="tool",
@@ -309,7 +350,9 @@ class AgentRuntime:
             if reply is ApprovalReply.ALLOW_SESSION:
                 self.policy.allow_for_session(call.name)
 
-        result = await self.tools.execute(call.name, call.arguments, self.tool_ctx)
+        result = await self.tools.execute(
+            call.name, call.arguments, self.tool_ctx
+        )
         self._emit(
             on_event,
             ToolResultEvent(
@@ -321,10 +364,17 @@ class AgentRuntime:
             ),
         )
         self.state.messages.append(
-            Message(role="tool", content=result.content, tool_call_id=call.id, name=call.name)
+            Message(
+                role="tool",
+                content=result.content,
+                tool_call_id=call.id,
+                name=call.name,
+            )
         )
 
-    def _build_preview(self, tool: object, arguments: dict[str, object]) -> str | None:
+    def _build_preview(
+        self, tool: object, arguments: dict[str, object]
+    ) -> str | None:
         from minicoder.tools.base import Tool
 
         if not isinstance(tool, Tool):
