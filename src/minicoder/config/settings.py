@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     model: str = "qwen3.5:4b"
     api_key: str = "ollama"
     temperature: float = Field(default=0.1, ge=0.0, le=2.0)
+    think: bool = False
     request_timeout: float = Field(default=120.0, gt=0.0)
     max_retries: int = Field(default=2, ge=0, le=10)
 
