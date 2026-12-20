@@ -34,6 +34,12 @@ class ToolCallDenied:
 
 
 @dataclass(frozen=True, slots=True)
+class ToolExecuting:
+    call_id: str
+    tool_name: str
+
+
+@dataclass(frozen=True, slots=True)
 class ToolResultEvent:
     call_id: str
     tool_name: str
@@ -66,6 +72,7 @@ AgentEvent = (
     | TextDelta
     | ToolCallRequested
     | ToolCallDenied
+    | ToolExecuting
     | ToolResultEvent
     | ContextCompacted
     | TurnCompleted

@@ -16,6 +16,7 @@ from minicoder.agent.events import (
     TextDelta,
     ToolCallDenied,
     ToolCallRequested,
+    ToolExecuting,
     ToolResultEvent,
     TurnCompleted,
     TurnStarted,
@@ -181,7 +182,11 @@ class AgentRuntime:
             except LLMError as exc:
                 # Don't retry after partial output has reached the UI.
                 # Don't retry after partial output has reached the UI.
-                if not exc.retryable or emitted_any or attempt >= self.max_retries:
+                if (
+                    not exc.retryable
+                    or emitted_any
+                    or attempt >= self.max_retries
+                ):
                     raise
                 await asyncio.sleep(0.5 * (2**attempt))
                 attempt += 1
@@ -343,6 +348,7 @@ class AgentRuntime:
             if reply is ApprovalReply.ALLOW_SESSION:
                 self.policy.allow_for_session(call.name)
 
+        self._emit(on_event, ToolExecuting(call.id, call.name))
         result = await self.tools.execute(
             call.name, call.arguments, self.tool_ctx
         )
