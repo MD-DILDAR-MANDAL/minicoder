@@ -34,7 +34,6 @@ class RichEventRenderer:
             self._in_text = False
 
     def handle(self, event: AgentEvent) -> None:
-        """Render one runtime event to the terminal."""
         if isinstance(event, TurnStarted):
             if self.verbose:
                 self.console.print(
@@ -92,6 +91,7 @@ class RichEventRenderer:
         elif isinstance(event, TurnCompleted):
             self._end_text_line()
             if self.verbose or event.usage.total_tokens > 0:
+                # Escape `[` so Rich does not parse the footer as markup.
                 self.console.print(
                     f"[dim]\\[{event.stop_reason} · "
                     f"{event.iterations} step(s) · "

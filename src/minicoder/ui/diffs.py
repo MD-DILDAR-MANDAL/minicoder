@@ -9,7 +9,6 @@ from rich.syntax import Syntax
 
 
 def make_unified_diff(path_label: str, before: str, after: str) -> str:
-    """Build a unified diff string comparing `before` and `after` text."""
     lines = difflib.unified_diff(
         before.splitlines(keepends=True),
         after.splitlines(keepends=True),
@@ -20,7 +19,6 @@ def make_unified_diff(path_label: str, before: str, after: str) -> str:
 
 
 def render_diff(console: Console, diff_text: str) -> None:
-    """Print a syntax-highlighted unified diff to the terminal."""
     if not diff_text.strip():
         console.print("[dim](no textual changes)[/dim]")
         return
