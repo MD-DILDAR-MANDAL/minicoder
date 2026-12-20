@@ -44,8 +44,9 @@ class Settings(BaseSettings):
     max_turns: int = Field(default=25, ge=1, le=200)
     tool_timeout: int = Field(default=30, ge=1, le=600)
     max_output_chars: int = Field(default=12000, ge=500, le=200_000)
-    context_window: int = Field(default=16384, ge=1024, le=1_000_000)
-    compact_threshold: float = Field(default=0.75, gt=0.1, le=0.95)
+    # Matches Ollama's default CONTEXT=4096; raise if server num_ctx is larger.
+    context_window: int = Field(default=4096, ge=1024, le=1_000_000)
+    compact_threshold: float = Field(default=0.80, gt=0.1, le=0.95)
 
     workspace: Path = Field(default_factory=Path.cwd)
     load_instructions: bool = False
