@@ -42,8 +42,6 @@ from minicoder.tools.registry import ToolRegistry
 
 
 class ApprovalReply(StrEnum):
-    """User choice returned by the interactive approval callback."""
-
     ALLOW_ONCE = "allow_once"
     ALLOW_SESSION = "allow_session"
     DENY = "deny"
@@ -51,8 +49,6 @@ class ApprovalReply(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class ApprovalRequest:
-    """Context presented to the user before executing a guarded tool."""
-
     tool_name: str
     arguments: dict[str, object]
     reason: str
@@ -102,7 +98,6 @@ class AgentRuntime:
         self.compact_threshold = compact_threshold
 
     def persist_session(self) -> None:
-        """Persist history and token totals to SQLite if enabled."""
         if self.session_store is None or self.session_id is None:
             return
         usage = Usage(
@@ -184,11 +179,9 @@ class AgentRuntime:
                         last_usage = event.usage
                 return "".join(text_parts), tool_calls, last_usage
             except LLMError as exc:
-                if (
-                    not exc.retryable
-                    or emitted_any
-                    or attempt >= self.max_retries
-                ):
+                # Don't retry after partial output has reached the UI.
+                # Don't retry after partial output has reached the UI.
+                if not exc.retryable or emitted_any or attempt >= self.max_retries:
                     raise
                 await asyncio.sleep(0.5 * (2**attempt))
                 attempt += 1
