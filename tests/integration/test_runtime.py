@@ -171,7 +171,6 @@ async def test_runtime_persists_session_and_auto_compacts(
     sid = store.create_session(workspace=tmp_path, model="mock-ollama")
 
     state = ConversationState(system_prompt="sys")
-    # Seed older history large enough to exceed our tiny test context budget.
     for i in range(6):
         state.messages.append(
             Message(role="user", content=f"request {i} " + ("x" * 200))
