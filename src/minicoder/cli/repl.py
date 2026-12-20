@@ -5,6 +5,11 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+try:
+    import readline
+except ImportError:  # pragma: no cover - unavailable on Windows
+    readline = None  # type: ignore[assignment]
+
 from rich.console import Console
 from rich.panel import Panel
 
@@ -192,6 +197,59 @@ async def _handle_slash_command(
     return False
 
 
+_SLASH_COMMANDS = (
+    "/help",
+    "/undo",
+    "/diff",
+    "/compact",
+    "/sessions",
+    "/resume",
+    "/usage",
+    "/mode",
+    "/model",
+    "/models",
+    "/clear",
+    "/exit",
+    "/quit",
+)
+
+
+def _setup_readline(history_path: Path) -> None:
+    if readline is None:
+        return
+    try:
+        readline.set_history_length(500)
+        if history_path.is_file():
+            readline.read_history_file(str(history_path))
+
+        def _complete(text: str, state: int) -> str | None:
+            if not text.startswith("/"):
+                return None
+            matches = [cmd for cmd in _SLASH_COMMANDS if cmd.startswith(text)]
+            return matches[state] if state < len(matches) else None
+
+        readline.set_completer(_complete)
+        readline.set_completer_delims(" \t\n")
+        binding = (
+            "bind ^I rl_complete"
+            if "libedit" in (readline.__doc__ or "")
+            else "tab: complete"
+        )
+        readline.parse_and_bind(binding)
+    except OSError:
+        return
+
+
+def _save_readline_history(history_path: Path) -> None:
+    if readline is None:
+        return
+    try:
+        history_path.parent.mkdir(parents=True, exist_ok=True)
+        readline.write_history_file(str(history_path))
+    except OSError:
+        return
+
+
 async def run_repl(
     *,
     runtime: AgentRuntime,
@@ -200,6 +258,9 @@ async def run_repl(
     console: Console,
 ) -> None:
     """Run the interactive chat loop until EOF or /exit."""
+    history_path = settings.state_dir / "history"
+    _setup_readline(history_path)
+
     session_label = (
         f"  session=[cyan]{runtime.session_id}[/cyan]"
         if runtime.session_id
@@ -220,27 +281,33 @@ async def run_repl(
         )
     )
 
-    while True:
-        try:
-            user_input = await asyncio.to_thread(
-                console.input, "\n[bold green]>[/bold green] "
-            )
-        except (EOFError, KeyboardInterrupt):
-            console.print("\n[dim]Bye.[/dim]")
-            break
-
-        text = user_input.strip()
-        if not text:
-            continue
-        if text.startswith("/"):
-            should_exit = await _handle_slash_command(
-                text, runtime=runtime, settings=settings, console=console
-            )
-            if should_exit:
+    try:
+        while True:
+            try:
+                console.print()
+                # Plain prompt avoids libedit/readline ANSI width cursor drift.
+                user_input = await asyncio.to_thread(input, "> ")
+            except (EOFError, KeyboardInterrupt):
+                console.print("\n[dim]Bye.[/dim]")
                 break
-            continue
 
-        try:
-            await runtime.run_user_turn(text, on_event=renderer.handle)
-        except KeyboardInterrupt:
-            console.print("\n[yellow]Interrupted.[/yellow]")
+            text = user_input.strip()
+            if not text:
+                continue
+            if text.startswith("/"):
+                should_exit = await _handle_slash_command(
+                    text, runtime=runtime, settings=settings, console=console
+                )
+                if should_exit:
+                    break
+                continue
+
+            try:
+                await runtime.run_user_turn(text, on_event=renderer.handle)
+            except KeyboardInterrupt:
+                console.print("\n[yellow]Interrupted.[/yellow]")
+            finally:
+                renderer.stop()
+    finally:
+        renderer.stop()
+        _save_readline_history(history_path)
