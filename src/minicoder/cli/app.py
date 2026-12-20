@@ -53,7 +53,10 @@ def _build_runtime(
     tracer = TraceWriter(settings.state_dir, enabled=settings.trace_enabled)
     session_store = SessionStore(settings.state_dir)
     state = ConversationState(
-        system_prompt=build_system_prompt(settings.workspace)
+        system_prompt=build_system_prompt(
+            settings.workspace,
+            include_instructions=settings.load_instructions,
+        )
     )
 
     target_session_id = resume_id
@@ -143,6 +146,13 @@ def chat(
             "--continue", "-c", help="Resume the most recent session."
         ),
     ] = False,
+    load_instructions: Annotated[
+        bool | None,
+        typer.Option(
+            "--load-instructions",
+            help="Load MINICODER.md/AGENTS.md into the system prompt.",
+        ),
+    ] = None,
     verbose: Annotated[
         bool,
         typer.Option(
@@ -156,6 +166,7 @@ def chat(
         model=model,
         base_url=base_url,
         mode=mode,
+        load_instructions=load_instructions,
     )
     runtime = _build_runtime(
         settings,
@@ -208,6 +219,13 @@ def run(
         bool,
         typer.Option("--json", help="Emit structured JSONL events to stdout."),
     ] = False,
+    load_instructions: Annotated[
+        bool | None,
+        typer.Option(
+            "--load-instructions",
+            help="Load MINICODER.md/AGENTS.md into the system prompt.",
+        ),
+    ] = None,
     verbose: Annotated[
         bool,
         typer.Option(
@@ -221,6 +239,7 @@ def run(
         model=model,
         base_url=base_url,
         mode=mode,
+        load_instructions=load_instructions,
     )
     approval_cb = None if json_output else make_approval_prompt(console)
     runtime = _build_runtime(
