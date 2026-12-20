@@ -13,6 +13,7 @@ from minicoder.agent.events import (
     AgentError,
     AgentEvent,
     ContextCompacted,
+    ReasoningDelta,
     TextDelta,
     ToolCallDenied,
     ToolCallRequested,
@@ -27,6 +28,7 @@ from minicoder.llm.base import (
     LLMError,
     LLMProvider,
     Message,
+    ReasoningChunk,
     TextChunk,
     ToolCall,
     ToolCallComplete,
@@ -151,8 +153,9 @@ class AgentRuntime:
     async def _stream_once(
         self,
         sink: EventSink,
-    ) -> tuple[str, list[ToolCall], Usage]:
+    ) -> tuple[str, str, list[ToolCall], Usage]:
         text_parts: list[str] = []
+        reasoning_parts: list[str] = []
         tool_calls: list[ToolCall] = []
         last_usage = Usage()
         specs = self.tools.specs()
@@ -161,6 +164,7 @@ class AgentRuntime:
         while True:
             emitted_any = False
             text_parts.clear()
+            reasoning_parts.clear()
             tool_calls.clear()
             last_usage = Usage()
             try:
@@ -173,14 +177,22 @@ class AgentRuntime:
                         emitted_any = True
                         text_parts.append(event.text)
                         self._emit(sink, TextDelta(text=event.text))
+                    elif isinstance(event, ReasoningChunk):
+                        emitted_any = True
+                        reasoning_parts.append(event.text)
+                        self._emit(sink, ReasoningDelta(text=event.text))
                     elif isinstance(event, ToolCallComplete):
                         emitted_any = True
                         tool_calls.append(event.tool_call)
                     elif isinstance(event, UsageChunk):
                         last_usage = event.usage
-                return "".join(text_parts), tool_calls, last_usage
+                return (
+                    "".join(text_parts),
+                    "".join(reasoning_parts),
+                    tool_calls,
+                    last_usage,
+                )
             except LLMError as exc:
-                # Don't retry after partial output has reached the UI.
                 # Don't retry after partial output has reached the UI.
                 if (
                     not exc.retryable
@@ -223,9 +235,12 @@ class AgentRuntime:
                 TurnStarted(iteration=iteration, model=self.provider.model),
             )
             try:
-                assistant_text, tool_calls, usage = await self._stream_once(
-                    on_event
-                )
+                (
+                    assistant_text,
+                    reasoning_text,
+                    tool_calls,
+                    usage,
+                ) = await self._stream_once(on_event)
             except LLMError as exc:
                 self._emit(on_event, AgentError(message=str(exc)))
                 total = Usage(
@@ -240,6 +255,18 @@ class AgentRuntime:
             self.state.add_usage(usage)
             turn_prompt_tokens += usage.prompt_tokens
             turn_completion_tokens += usage.completion_tokens
+
+            # Some reasoning models stop after thinking without writing content.
+            if not assistant_text and not tool_calls:
+                if reasoning_text.strip():
+                    assistant_text = reasoning_text
+                    self._emit(on_event, TextDelta(text=reasoning_text))
+                else:
+                    self._emit(
+                        on_event,
+                        AgentError(message="Model returned an empty response."),
+                    )
+
             if assistant_text:
                 final_text = assistant_text
 

@@ -20,6 +20,11 @@ class TextDelta:
 
 
 @dataclass(frozen=True, slots=True)
+class ReasoningDelta:
+    text: str
+
+
+@dataclass(frozen=True, slots=True)
 class ToolCallRequested:
     call_id: str
     tool_name: str
@@ -70,6 +75,7 @@ class AgentError:
 AgentEvent = (
     TurnStarted
     | TextDelta
+    | ReasoningDelta
     | ToolCallRequested
     | ToolCallDenied
     | ToolExecuting
