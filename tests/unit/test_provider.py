@@ -8,6 +8,7 @@ import pytest
 from minicoder.llm.base import (
     LLMError,
     Message,
+    ReasoningChunk,
     TextChunk,
     ToolCallComplete,
     UsageChunk,
@@ -119,3 +120,38 @@ async def test_openai_compat_reports_missing_model_hint() -> None:
                 [Message(role="user", content="hi")], []
             )
         ]
+
+
+async def test_openai_compat_streams_reasoning_and_sends_effort() -> None:
+    captured_body: dict[str, object] = {}
+    body = _sse_stream(
+        [
+            {"choices": [{"delta": {"content": "", "reasoning": "Plan "}}]},
+            {"choices": [{"delta": {"reasoning_content": "steps"}}]},
+            {"choices": [{"delta": {"content": "Answer."}}]},
+        ]
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured_body.update(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(
+            200, content=body, headers={"content-type": "text/event-stream"}
+        )
+
+    provider = OpenAICompatProvider(
+        base_url="http://localhost:11434/v1",
+        model="qwen3.5:4b",
+        reasoning_effort="none",
+        transport=httpx.MockTransport(handler),
+    )
+
+    events = [
+        e
+        async for e in provider.stream([Message(role="user", content="hi")], [])
+    ]
+    reasoning = "".join(e.text for e in events if isinstance(e, ReasoningChunk))
+    text = "".join(e.text for e in events if isinstance(e, TextChunk))
+
+    assert captured_body["reasoning_effort"] == "none"
+    assert reasoning == "Plan steps"
+    assert text == "Answer."

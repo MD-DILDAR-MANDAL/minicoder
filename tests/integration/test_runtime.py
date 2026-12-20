@@ -6,6 +6,8 @@ from pathlib import Path
 from minicoder.agent.events import (
     AgentEvent,
     ContextCompacted,
+    ReasoningDelta,
+    TextDelta,
     ToolCallDenied,
     ToolExecuting,
     ToolResultEvent,
@@ -17,6 +19,7 @@ from minicoder.agent.state import ConversationState
 from minicoder.llm.base import (
     LLMStreamEvent,
     Message,
+    ReasoningChunk,
     TextChunk,
     ToolCall,
     ToolCallComplete,
@@ -221,3 +224,26 @@ async def test_runtime_persists_session_and_auto_compacts(
         "[Earlier conversation summary]"
     )
     assert persisted_msgs[-1].content == "Remembered!"
+
+
+async def test_runtime_falls_back_to_reasoning_when_content_empty(
+    tmp_path: Path,
+) -> None:
+    mock = ScriptedMockProvider([[ReasoningChunk("Summary from reasoning.")]])
+    runtime = AgentRuntime(
+        provider=mock,
+        tools=create_default_registry(),
+        state=ConversationState(system_prompt="sys"),
+        policy=PermissionPolicy(PermissionMode.PLAN),
+        tool_ctx=ToolContext(workspace=tmp_path),
+    )
+
+    events: list[AgentEvent] = []
+    final = await runtime.run_user_turn("summarize", on_event=events.append)
+
+    assert final == "Summary from reasoning."
+    assert any(isinstance(e, ReasoningDelta) for e in events)
+    assert any(
+        isinstance(e, TextDelta) and e.text == "Summary from reasoning."
+        for e in events
+    )
