@@ -1,12 +1,4 @@
-"""Configuration settings with layered precedence.
-
-Precedence (lowest to highest):
-1. Built-in defaults (local Ollama)
-2. Global config file (~/.config/minicoder/config.toml)
-3. Project config file (<workspace>/.minicoder.toml)
-4. Environment variables / .env (MINICODER_*)
-5. Explicit CLI flag overrides
-"""
+"""Layered config: defaults < global TOML < project TOML < env/.env < CLI."""
 
 from __future__ import annotations
 
@@ -32,8 +24,6 @@ def _load_toml(path: Path) -> dict[str, Any]:
 
 
 class Settings(BaseSettings):
-    """Runtime configuration for minicoder."""
-
     model_config = SettingsConfigDict(
         env_prefix="MINICODER_",
         env_file=".env",
@@ -62,12 +52,11 @@ class Settings(BaseSettings):
 
     @property
     def state_dir(self) -> Path:
-        """Directory under the workspace used for traces and undo snapshots."""
         return self.workspace.resolve() / self.state_dir_name
 
     @property
     def ollama_native_url(self) -> str:
-        """Derive Ollama's native base URL (without /v1) for model discovery."""
+        # Native `/api/tags` endpoint lives outside `/v1`.
         url = self.base_url.rstrip("/")
         if url.endswith("/v1"):
             return url[:-3]
@@ -75,14 +64,12 @@ class Settings(BaseSettings):
 
 
 def load_settings(workspace: Path | None = None, **overrides: Any) -> Settings:
-    """Load settings from defaults, TOML, env/.env, and CLI overrides."""
     resolved_workspace = (workspace or Path.cwd()).resolve()
 
     toml_values: dict[str, Any] = {}
     toml_values.update(_load_toml(GLOBAL_CONFIG_PATH))
     toml_values.update(_load_toml(resolved_workspace / PROJECT_CONFIG_FILENAME))
 
-    # Environment variables and .env should override TOML files.
     env_settings = Settings(workspace=resolved_workspace)
     merged: dict[str, Any] = {**toml_values}
 
