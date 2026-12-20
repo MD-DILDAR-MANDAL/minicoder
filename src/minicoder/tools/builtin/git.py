@@ -32,7 +32,9 @@ async def run_git_command(
         stderr=asyncio.subprocess.PIPE,
     )
     try:
-        stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+        stdout, stderr = await asyncio.wait_for(
+            proc.communicate(), timeout=timeout
+        )
     except TimeoutError:
         proc.kill()
         await proc.wait()
@@ -45,33 +47,48 @@ async def run_git_command(
 
 
 class GitStatusArgs(BaseModel):
-    short: bool = Field(default=True, description="Use concise `--short --branch` format.")
+    short: bool = Field(
+        default=True, description="Use concise `--short --branch` format."
+    )
 
 
 class GitStatusTool(Tool):
     name: ClassVar[str] = "git_status"
-    description: ClassVar[str] = "Show working tree status of the workspace git repository."
+    description: ClassVar[str] = (
+        "Show working tree status of the workspace git repository."
+    )
     risk: ClassVar[RiskLevel] = RiskLevel.READ
     args_model: ClassVar[type[BaseModel]] = GitStatusArgs
 
     async def execute(self, args: Any, ctx: ToolContext) -> ToolResult:
         parsed: GitStatusArgs = args
         cmd = ["status", "--short", "--branch"] if parsed.short else ["status"]
-        code, out, err = await run_git_command(ctx.workspace, cmd, timeout=ctx.timeout)
+        code, out, err = await run_git_command(
+            ctx.workspace, cmd, timeout=ctx.timeout
+        )
         if code != 0:
-            return ToolResult(f"git status failed: {err.strip() or out.strip()}", is_error=True)
+            return ToolResult(
+                f"git status failed: {err.strip() or out.strip()}",
+                is_error=True,
+            )
         text = out.strip() or "(clean working tree)"
         return ToolResult(truncate_output(text, ctx.max_output_chars))
 
 
 class GitDiffArgs(BaseModel):
-    path: str | None = Field(default=None, description="Optional file path to diff.")
-    staged: bool = Field(default=False, description="Show staged (`--cached`) changes.")
+    path: str | None = Field(
+        default=None, description="Optional file path to diff."
+    )
+    staged: bool = Field(
+        default=False, description="Show staged (`--cached`) changes."
+    )
 
 
 class GitDiffTool(Tool):
     name: ClassVar[str] = "git_diff"
-    description: ClassVar[str] = "Show unified diff of uncommitted or staged git changes."
+    description: ClassVar[str] = (
+        "Show unified diff of uncommitted or staged git changes."
+    )
     risk: ClassVar[RiskLevel] = RiskLevel.READ
     args_model: ClassVar[type[BaseModel]] = GitDiffArgs
 
@@ -84,9 +101,13 @@ class GitDiffTool(Tool):
             target = resolve_workspace_path(ctx.workspace, parsed.path)
             cmd.extend(["--", relative_display(ctx.workspace, target)])
 
-        code, out, err = await run_git_command(ctx.workspace, cmd, timeout=ctx.timeout)
+        code, out, err = await run_git_command(
+            ctx.workspace, cmd, timeout=ctx.timeout
+        )
         if code != 0:
-            return ToolResult(f"git diff failed: {err.strip() or out.strip()}", is_error=True)
+            return ToolResult(
+                f"git diff failed: {err.strip() or out.strip()}", is_error=True
+            )
         if not out.strip():
             return ToolResult("(no diff)")
         truncated = truncate_output(out.rstrip(), ctx.max_output_chars)
@@ -94,13 +115,19 @@ class GitDiffTool(Tool):
 
 
 class GitLogArgs(BaseModel):
-    limit: int = Field(default=10, ge=1, le=50, description="Number of recent commits.")
-    oneline: bool = Field(default=True, description="Format one commit per line.")
+    limit: int = Field(
+        default=10, ge=1, le=50, description="Number of recent commits."
+    )
+    oneline: bool = Field(
+        default=True, description="Format one commit per line."
+    )
 
 
 class GitLogTool(Tool):
     name: ClassVar[str] = "git_log"
-    description: ClassVar[str] = "Show recent commit history of the workspace repository."
+    description: ClassVar[str] = (
+        "Show recent commit history of the workspace repository."
+    )
     risk: ClassVar[RiskLevel] = RiskLevel.READ
     args_model: ClassVar[type[BaseModel]] = GitLogArgs
 
@@ -109,7 +136,13 @@ class GitLogTool(Tool):
         cmd = ["log", f"-n{parsed.limit}"]
         if parsed.oneline:
             cmd.append("--oneline")
-        code, out, err = await run_git_command(ctx.workspace, cmd, timeout=ctx.timeout)
+        code, out, err = await run_git_command(
+            ctx.workspace, cmd, timeout=ctx.timeout
+        )
         if code != 0:
-            return ToolResult(f"git log failed: {err.strip() or out.strip()}", is_error=True)
-        return ToolResult(truncate_output(out.strip() or "(no commits)", ctx.max_output_chars))
+            return ToolResult(
+                f"git log failed: {err.strip() or out.strip()}", is_error=True
+            )
+        return ToolResult(
+            truncate_output(out.strip() or "(no commits)", ctx.max_output_chars)
+        )

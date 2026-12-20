@@ -13,16 +13,21 @@ from minicoder.tools.truncation import truncate_output
 
 
 class RunCommandArgs(BaseModel):
-    command: str = Field(description="Shell command to execute inside the workspace directory.")
+    command: str = Field(
+        description="Shell command to execute inside the workspace directory."
+    )
     timeout: int | None = Field(
-        default=None, ge=1, le=300, description="Optional override timeout in seconds."
+        default=None,
+        ge=1,
+        le=300,
+        description="Optional override timeout in seconds.",
     )
 
 
 class RunCommandTool(Tool):
     name: ClassVar[str] = "run_command"
     description: ClassVar[str] = (
-        "Run a shell command in the workspace root (e.g. pytest, ruff, git status)."
+        "Run a shell command in the workspace root (pytest, ruff, git)."
     )
     risk: ClassVar[RiskLevel] = RiskLevel.EXEC
     args_model: ClassVar[type[BaseModel]] = RunCommandArgs
@@ -41,12 +46,15 @@ class RunCommandTool(Tool):
             stderr=asyncio.subprocess.PIPE,
         )
         try:
-            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+            stdout, stderr = await asyncio.wait_for(
+                proc.communicate(), timeout=timeout
+            )
         except TimeoutError:
             proc.kill()
             await proc.wait()
             return ToolResult(
-                f"Command timed out after {timeout}s: {parsed.command}", is_error=True
+                f"Command timed out after {timeout}s: {parsed.command}",
+                is_error=True,
             )
 
         out_text = stdout.decode("utf-8", errors="replace")

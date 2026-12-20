@@ -14,19 +14,35 @@ from minicoder.safety.permissions import RiskLevel
 from minicoder.tools.base import Tool, ToolContext, ToolResult
 from minicoder.tools.truncation import truncate_output
 
-_IGNORED_DIRS = {".git", ".venv", "venv", "__pycache__", "node_modules", ".minicoder", ".tmp"}
+_IGNORED_DIRS = {
+    ".git",
+    ".venv",
+    "venv",
+    "__pycache__",
+    "node_modules",
+    ".minicoder",
+    ".tmp",
+}
 
 
 class GrepSearchArgs(BaseModel):
-    pattern: str = Field(description="Regex or literal text pattern to search for.")
-    path: str = Field(default=".", description="Subdirectory or file inside the workspace.")
-    case_sensitive: bool = Field(default=False, description="Enable case-sensitive matching.")
+    pattern: str = Field(
+        description="Regex or literal text pattern to search for."
+    )
+    path: str = Field(
+        default=".", description="Subdirectory or file inside the workspace."
+    )
+    case_sensitive: bool = Field(
+        default=False, description="Enable case-sensitive matching."
+    )
     max_matches: int = Field(default=50, ge=1, le=200)
 
 
 class GrepSearchTool(Tool):
     name: ClassVar[str] = "grep_search"
-    description: ClassVar[str] = "Search for a text or regex pattern across workspace files."
+    description: ClassVar[str] = (
+        "Search for a text or regex pattern across workspace files."
+    )
     risk: ClassVar[RiskLevel] = RiskLevel.READ
     args_model: ClassVar[type[BaseModel]] = GrepSearchArgs
 
@@ -51,7 +67,15 @@ class GrepSearchTool(Tool):
             cmd.append("--ignore-case")
         for ignored in sorted(_IGNORED_DIRS):
             cmd.extend(["--glob", f"!{ignored}"])
-        cmd.extend(["--max-count", str(parsed.max_matches), "--", parsed.pattern, str(target)])
+        cmd.extend(
+            [
+                "--max-count",
+                str(parsed.max_matches),
+                "--",
+                parsed.pattern,
+                str(target),
+            ]
+        )
 
         proc = await asyncio.create_subprocess_exec(
             *cmd,
@@ -60,7 +84,9 @@ class GrepSearchTool(Tool):
             stderr=asyncio.subprocess.PIPE,
         )
         try:
-            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=ctx.timeout)
+            stdout, stderr = await asyncio.wait_for(
+                proc.communicate(), timeout=ctx.timeout
+            )
         except TimeoutError:
             proc.kill()
             return ToolResult("Search timed out.", is_error=True)
@@ -103,9 +129,13 @@ class GrepSearchTool(Tool):
                     results.append(f"{rel}:{idx}:{line}")
                     if len(results) >= parsed.max_matches:
                         return ToolResult(
-                            truncate_output("\n".join(results), ctx.max_output_chars)
+                            truncate_output(
+                                "\n".join(results), ctx.max_output_chars
+                            )
                         )
 
         if not results:
             return ToolResult(f"No matches for pattern: {parsed.pattern}")
-        return ToolResult(truncate_output("\n".join(results), ctx.max_output_chars))
+        return ToolResult(
+            truncate_output("\n".join(results), ctx.max_output_chars)
+        )

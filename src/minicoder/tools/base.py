@@ -42,10 +42,12 @@ class Tool(ABC):
     args_model: ClassVar[type[BaseModel]]
 
     def spec(self) -> ToolSpec:
-        """Export JSON Schema definition compatible with OpenAI-style tool calling."""
+        """Export JSON Schema compatible with OpenAI-style tool calling."""
         schema = self.args_model.model_json_schema()
         schema.pop("title", None)
-        return ToolSpec(name=self.name, description=self.description, parameters=schema)
+        return ToolSpec(
+            name=self.name, description=self.description, parameters=schema
+        )
 
     def preview(self, args: BaseModel, ctx: ToolContext) -> str | None:
         """Optional diff or summary shown before requesting user approval."""

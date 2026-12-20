@@ -4,7 +4,7 @@ from __future__ import annotations
 
 
 def truncate_output(text: str, max_chars: int) -> str:
-    """Truncate `text` preserving both start and end when exceeding `max_chars`."""
+    """Truncate `text`, keeping start and end when over `max_chars`."""
     if len(text) <= max_chars:
         return text
     head_len = int(max_chars * 0.65)

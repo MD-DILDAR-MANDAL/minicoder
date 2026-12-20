@@ -32,7 +32,9 @@ class ToolRegistry:
         """Return OpenAI-style specs for all registered tools."""
         return [tool.spec() for tool in self._tools.values()]
 
-    def validate_args(self, tool: Tool, raw_args: dict[str, object]) -> BaseModel:
+    def validate_args(
+        self, tool: Tool, raw_args: dict[str, object]
+    ) -> BaseModel:
         """Validate raw JSON arguments against the tool's Pydantic schema."""
         return tool.args_model.model_validate(raw_args)
 
@@ -42,7 +44,7 @@ class ToolRegistry:
         raw_args: dict[str, object],
         ctx: ToolContext,
     ) -> ToolResult:
-        """Validate and execute a registered tool, turning failures into ToolResults."""
+        """Validate and run a tool, returning failures as ToolResults."""
         tool = self.get(name)
         if tool is None:
             return ToolResult(f"Unknown tool: '{name}'.", is_error=True)
@@ -50,7 +52,9 @@ class ToolRegistry:
             validated = self.validate_args(tool, raw_args)
             return await tool.execute(validated, ctx)
         except ValidationError as exc:
-            return ToolResult(f"Invalid arguments for '{name}': {exc}", is_error=True)
+            return ToolResult(
+                f"Invalid arguments for '{name}': {exc}", is_error=True
+            )
         except PathSecurityError as exc:
             return ToolResult(f"Security error: {exc}", is_error=True)
         except OSError as exc:
