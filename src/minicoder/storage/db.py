@@ -63,7 +63,10 @@ def _serialize_tool_calls(tool_calls: list[ToolCall]) -> str | None:
     if not tool_calls:
         return None
     return json.dumps(
-        [{"id": c.id, "name": c.name, "arguments": c.arguments} for c in tool_calls]
+        [
+            {"id": c.id, "name": c.name, "arguments": c.arguments}
+            for c in tool_calls
+        ]
     )
 
 
@@ -111,12 +114,17 @@ class SessionStore:
         title: str = "",
     ) -> str:
         """Create a new session record and return its id."""
-        sid = session_id or f"{time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
+        sid = (
+            session_id
+            or f"{time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
+        )
         now = time.time()
         with self._connect() as conn:
             conn.execute(
                 """
-                INSERT INTO sessions (id, workspace, model, title, created_at, updated_at)
+                INSERT INTO sessions (
+                    id, workspace, model, title, created_at, updated_at
+                )
                 VALUES (?, ?, ?, ?, ?, ?)
                 """,
                 (sid, str(workspace.resolve()), model, title, now, now),
@@ -126,7 +134,9 @@ class SessionStore:
     def session_exists(self, session_id: str) -> bool:
         """Return True if a session with the given id exists."""
         with self._connect() as conn:
-            row = conn.execute("SELECT 1 FROM sessions WHERE id = ?", (session_id,)).fetchone()
+            row = conn.execute(
+                "SELECT 1 FROM sessions WHERE id = ?", (session_id,)
+            ).fetchone()
         return row is not None
 
     def replace_messages(
@@ -137,11 +147,13 @@ class SessionStore:
         usage: Usage | None = None,
         model: str | None = None,
     ) -> None:
-        """Replace all stored messages for a session (keeps compaction consistent)."""
+        """Replace stored messages for a session (tracks compaction)."""
         now = time.time()
         title = _derive_title(messages)
         with self._connect() as conn:
-            conn.execute("DELETE FROM messages WHERE session_id = ?", (session_id,))
+            conn.execute(
+                "DELETE FROM messages WHERE session_id = ?", (session_id,)
+            )
             conn.executemany(
                 """
                 INSERT INTO messages (
@@ -167,7 +179,9 @@ class SessionStore:
             updates = ["updated_at = ?"]
             params: list[object] = [now]
             if title:
-                updates.append("title = CASE WHEN title = '' THEN ? ELSE title END")
+                updates.append(
+                    "title = CASE WHEN title = '' THEN ? ELSE title END"
+                )
                 params.append(title)
             if usage is not None:
                 updates.append("prompt_tokens = ?")
@@ -182,8 +196,10 @@ class SessionStore:
                 params,
             )
 
-    def load_session(self, session_id: str) -> tuple[SessionSummary, list[Message]] | None:
-        """Load a session's summary and ordered messages, or None if not found."""
+    def load_session(
+        self, session_id: str
+    ) -> tuple[SessionSummary, list[Message]] | None:
+        """Load a session summary and messages, or None if missing."""
         with self._connect() as conn:
             row = conn.execute(
                 """
@@ -223,7 +239,9 @@ class SessionStore:
                 role=_as_role(str(m["role"])),
                 content=str(m["content"]),
                 tool_calls=_deserialize_tool_calls(m["tool_calls_json"]),
-                tool_call_id=str(m["tool_call_id"]) if m["tool_call_id"] is not None else None,
+                tool_call_id=str(m["tool_call_id"])
+                if m["tool_call_id"] is not None
+                else None,
                 name=str(m["name"]) if m["name"] is not None else None,
             )
             for m in msg_rows
@@ -274,7 +292,7 @@ class SessionStore:
         ]
 
     def latest_session_id(self, workspace: Path) -> str | None:
-        """Return the most recently updated session id for `workspace`, if any."""
+        """Return the latest updated session id for `workspace`, if any."""
         sessions = self.list_sessions(workspace=workspace, limit=1)
         return sessions[0].id if sessions else None
 

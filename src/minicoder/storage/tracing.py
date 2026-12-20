@@ -17,7 +17,9 @@ class TraceWriter:
 
     def __init__(self, state_dir: Path, *, enabled: bool = True) -> None:
         self.enabled = enabled
-        self.session_id = f"{time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
+        self.session_id = (
+            f"{time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
+        )
         self.path = state_dir / "traces" / f"{self.session_id}.jsonl"
 
     def write(self, event: Any) -> None:
@@ -25,7 +27,11 @@ class TraceWriter:
         if not self.enabled:
             return
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        payload = asdict(event) if is_dataclass(event) and not isinstance(event, type) else event
+        payload = (
+            asdict(event)
+            if is_dataclass(event) and not isinstance(event, type)
+            else event
+        )
         record = {
             "ts": time.time(),
             "event": type(event).__name__,

@@ -29,7 +29,7 @@ class CheckpointStore:
         self.manifest_path = self.root / "manifest.jsonl"
 
     def save(self, target: Path, *, tool_name: str) -> CheckpointEntry:
-        """Record the current state of `target` before modifying or creating it."""
+        """Snapshot `target` before modifying or creating it."""
         self.root.mkdir(parents=True, exist_ok=True)
         checkpoint_id = uuid.uuid4().hex[:12]
         existed = target.exists() and target.is_file()
