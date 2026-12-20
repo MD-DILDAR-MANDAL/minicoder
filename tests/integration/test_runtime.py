@@ -7,6 +7,7 @@ from minicoder.agent.events import (
     AgentEvent,
     ContextCompacted,
     ToolCallDenied,
+    ToolExecuting,
     ToolResultEvent,
     TurnCompleted,
 )
@@ -112,6 +113,7 @@ async def test_runtime_executes_tool_loop_and_records_trace(
 
     assert final == "Updated VALUE to 42."
     assert target.read_text(encoding="utf-8") == "VALUE = 42\n"
+    assert any(isinstance(e, ToolExecuting) for e in events)
     assert any(
         isinstance(e, ToolResultEvent) and not e.is_error for e in events
     )
