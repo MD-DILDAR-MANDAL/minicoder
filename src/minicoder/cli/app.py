@@ -234,12 +234,15 @@ def run(
         record = {"event": type(event).__name__, "data": asdict(event)}
         typer.echo(json.dumps(record, default=str))
 
-    sink = (
-        json_sink
-        if json_output
-        else RichEventRenderer(console, verbose=verbose).handle
-    )
-    asyncio.run(runtime.run_user_turn(prompt, on_event=sink))
+    if json_output:
+        asyncio.run(runtime.run_user_turn(prompt, on_event=json_sink))
+        return
+
+    renderer = RichEventRenderer(console, verbose=verbose)
+    try:
+        asyncio.run(runtime.run_user_turn(prompt, on_event=renderer.handle))
+    finally:
+        renderer.stop()
 
 
 @app.command()
