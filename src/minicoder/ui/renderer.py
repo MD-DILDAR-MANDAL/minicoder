@@ -11,6 +11,7 @@ from minicoder.agent.events import (
     AgentError,
     AgentEvent,
     ContextCompacted,
+    ReasoningDelta,
     TextDelta,
     ToolCallDenied,
     ToolCallRequested,
@@ -30,6 +31,8 @@ class RichEventRenderer:
         self.verbose = verbose
         self._in_text = False
         self._status: Status | None = None
+        self._reasoning_chars = 0
+        self._turn_label = ""
 
     def _start_status(self, message: str) -> None:
         if self._status is not None:
@@ -55,13 +58,18 @@ class RichEventRenderer:
     def handle(self, event: AgentEvent) -> None:
         if isinstance(event, TurnStarted):
             self._stop_status()
+            self._reasoning_chars = 0
+            self._turn_label = f"turn {event.iteration} · {event.model}"
             if self.verbose:
                 self.console.print(
                     f"[dim]── turn {event.iteration} ({event.model}) ──[/dim]"
                 )
+            self._start_status(f"[dim]Thinking ({self._turn_label})...[/dim]")
+        elif isinstance(event, ReasoningDelta):
+            self._reasoning_chars += len(event.text)
             self._start_status(
-                f"[dim]Thinking (turn {event.iteration} · "
-                f"{event.model})...[/dim]"
+                f"[dim]Thinking ({self._turn_label} · "
+                f"{self._reasoning_chars} chars)...[/dim]"
             )
         elif isinstance(event, TextDelta):
             self._stop_status()
