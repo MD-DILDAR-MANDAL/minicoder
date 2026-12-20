@@ -222,6 +222,7 @@ class OpenAICompatProvider:
             except httpx.HTTPError as exc:
                 raise _build_connection_error(self.base_url, exc) from exc
 
+        # Tool-call JSON arguments arrive fragmented across SSE chunks.
         for index in sorted(partials):
             partial = partials[index]
             if not partial.name:

@@ -19,8 +19,6 @@ class LLMError(RuntimeError):
 
 @dataclass(slots=True)
 class ToolCall:
-    """Normalized tool call emitted by an LLM."""
-
     id: str
     name: str
     arguments: dict[str, Any] = field(default_factory=dict)
@@ -28,8 +26,6 @@ class ToolCall:
 
 @dataclass(slots=True)
 class Message:
-    """Normalized chat message stored in conversation history."""
-
     role: Role
     content: str = ""
     tool_calls: list[ToolCall] = field(default_factory=list)
@@ -39,8 +35,6 @@ class Message:
 
 @dataclass(frozen=True, slots=True)
 class ToolSpec:
-    """Tool metadata exported to LLM providers."""
-
     name: str
     description: str
     parameters: dict[str, Any]
@@ -48,8 +42,6 @@ class ToolSpec:
 
 @dataclass(frozen=True, slots=True)
 class Usage:
-    """Token consumption reported by a provider."""
-
     prompt_tokens: int = 0
     completion_tokens: int = 0
     total_tokens: int = 0
@@ -57,22 +49,16 @@ class Usage:
 
 @dataclass(frozen=True, slots=True)
 class TextChunk:
-    """Incremental assistant text delta."""
-
     text: str
 
 
 @dataclass(frozen=True, slots=True)
 class ToolCallComplete:
-    """Completed tool call assembled after streaming finishes."""
-
     tool_call: ToolCall
 
 
 @dataclass(frozen=True, slots=True)
 class UsageChunk:
-    """Token usage reported at the end of a completion stream."""
-
     usage: Usage
 
 
