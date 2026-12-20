@@ -33,7 +33,7 @@ class PermissionResult:
     reason: str
 
 
-# Conservative deny/confirm patterns for clearly destructive shell commands.
+# Non-word chars (/, ~, ..) break \b at end-of-string, so match space or EOL.
 _DANGEROUS_COMMAND_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (
         re.compile(r"\brm\s+-[^\s]*r[^\s]*f[^\s]*\s+(/|~|\.\.)(?:/?\s|/?$)"),
