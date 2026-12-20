@@ -10,6 +10,7 @@ _MAX_INSTRUCTION_CHARS = 8000
 _BASE_SYSTEM_PROMPT = """You are minicoder, a careful CLI coding agent.
 
 Guidelines:
+- Stay focused on the user's request; ignore unrelated folders unless asked.
 - Inspect first (`list_dir`, `glob_files`, `grep_search`, `read_file`).
 - Prefer `edit_file` for targeted edits; `write_file` for new files.
 - Verify changes by running relevant tests or checks with `run_command`.
@@ -33,7 +34,12 @@ def load_workspace_instructions(workspace: Path) -> str:
     return ""
 
 
-def build_system_prompt(workspace: Path) -> str:
+def build_system_prompt(
+    workspace: Path, *, include_instructions: bool = False
+) -> str:
     root = workspace.resolve()
-    instructions = load_workspace_instructions(root)
+    # Opt-in only so repo AGENTS.md rules don't hijack simple prompts.
+    instructions = (
+        load_workspace_instructions(root) if include_instructions else ""
+    )
     return f"{_BASE_SYSTEM_PROMPT}\n\nWorkspace root: {root}{instructions}"

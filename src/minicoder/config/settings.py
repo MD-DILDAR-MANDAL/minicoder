@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     compact_threshold: float = Field(default=0.75, gt=0.1, le=0.95)
 
     workspace: Path = Field(default_factory=Path.cwd)
+    load_instructions: bool = False
     trace_enabled: bool = True
     state_dir_name: str = ".minicoder"
 
