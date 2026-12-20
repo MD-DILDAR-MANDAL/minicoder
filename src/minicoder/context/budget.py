@@ -11,7 +11,7 @@ _MESSAGE_OVERHEAD_TOKENS = 4
 
 
 def estimate_text_tokens(text: str) -> int:
-    """Estimate token count for a string using a fast ~4 chars/token heuristic."""
+    """Estimate tokens for a string using a ~4 chars/token heuristic."""
     if not text:
         return 0
     return max(1, (len(text) + _CHARS_PER_TOKEN - 1) // _CHARS_PER_TOKEN)
@@ -34,7 +34,7 @@ def estimate_messages_tokens(
     system_prompt: str = "",
     tools: list[ToolSpec] | None = None,
 ) -> int:
-    """Estimate total prompt tokens including system instructions and tool schemas."""
+    """Estimate prompt tokens including system prompt and tool schemas."""
     total = estimate_text_tokens(system_prompt)
     for msg in messages:
         total += estimate_message_tokens(msg)

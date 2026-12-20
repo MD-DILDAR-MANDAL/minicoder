@@ -24,7 +24,7 @@ class CompactionResult:
 
 
 def _safe_split_index(messages: list[Message], keep_recent: int) -> int:
-    """Choose a split index keeping recent messages without breaking tool-call pairs."""
+    """Pick a split index that never breaks tool-call/result pairs."""
     if len(messages) <= keep_recent:
         return 0
     split = len(messages) - keep_recent
@@ -34,12 +34,18 @@ def _safe_split_index(messages: list[Message], keep_recent: int) -> int:
     return split
 
 
-def _shrink_old_tool_outputs(messages: list[Message], cutoff: int) -> tuple[list[Message], bool]:
-    """Truncate verbose tool outputs older than `cutoff` before dropping turns."""
+def _shrink_old_tool_outputs(
+    messages: list[Message], cutoff: int
+) -> tuple[list[Message], bool]:
+    """Truncate verbose tool outputs before `cutoff` prior to dropping."""
     changed = False
     updated: list[Message] = []
     for idx, msg in enumerate(messages):
-        if idx < cutoff and msg.role == "tool" and len(msg.content) > _OLD_TOOL_CONTENT_CAP:
+        if (
+            idx < cutoff
+            and msg.role == "tool"
+            and len(msg.content) > _OLD_TOOL_CONTENT_CAP
+        ):
             head = msg.content[:_OLD_TOOL_CONTENT_CAP].rstrip()
             omitted = len(msg.content) - len(head)
             updated.append(
@@ -65,7 +71,7 @@ def _clip(text: str, limit: int = _SUMMARY_ITEM_CAP) -> str:
 
 
 def _summarize_slice(messages: list[Message]) -> str:
-    """Produce a concise, deterministic digest of older conversation messages."""
+    """Produce a concise, deterministic digest of older messages."""
     bullets: list[str] = []
     for msg in messages:
         if msg.role == "user":
@@ -102,11 +108,15 @@ def compact_messages(
         messages, system_prompt=system_prompt, tools=tools
     )
     if not force and tokens_before <= target_tokens:
-        return CompactionResult(messages, tokens_before, tokens_before, 0, changed=False)
+        return CompactionResult(
+            messages, tokens_before, tokens_before, 0, changed=False
+        )
 
     cutoff = _safe_split_index(messages, keep_recent)
     if cutoff == 0:
-        return CompactionResult(messages, tokens_before, tokens_before, 0, changed=False)
+        return CompactionResult(
+            messages, tokens_before, tokens_before, 0, changed=False
+        )
 
     shrunk, shrunk_changed = _shrink_old_tool_outputs(messages, cutoff)
     tokens_after_shrink = estimate_messages_tokens(
