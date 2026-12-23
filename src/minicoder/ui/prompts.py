@@ -34,8 +34,9 @@ def make_approval_prompt(console: Console) -> ApprovalCallback:
             else:
                 console.print(f"[cyan]{request.preview}[/cyan]")
 
+        # Escape `[` so Rich does not strip [y], [a], [n] as markup tags.
         choice = Prompt.ask(
-            "Approve? [y]es / [a]lways for session / [n]o",
+            "Approve? \\[y]es / \\[a]lways for session / \\[n]o",
             choices=["y", "a", "n"],
             default="y",
             console=console,
