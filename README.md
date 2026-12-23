@@ -4,13 +4,14 @@ An event-driven, safety-gated CLI coding agent built in Python with **local Olla
 
 ## Highlights
 
-- **Decoupled Event-Driven Runtime**: `AgentRuntime` emits typed events (`TurnStarted`, `TextDelta`, `ToolCallRequested`, `ToolCallDenied`, `ToolResultEvent`, `ContextCompacted`, `TurnCompleted`, `AgentError`) instead of printing directly — enabling the interactive Rich REPL, headless `--json` CI mode, and future UIs on the same engine.
-- **Zero-SDK Streaming Provider**: Raw `httpx` SSE client targeting `/v1/chat/completions` with fragmented tool-call delta reassembly, exponential-backoff retries, usage tracking, and native Ollama `/api/tags` model discovery. Defaults to local **`qwen3.5:4b`** and supports any OpenAI-compatible backend (`ollama`, `openai`, `openrouter`, `vllm`, `lmstudio`).
+- **Decoupled Event-Driven Runtime**: `AgentRuntime` emits typed events (`TurnStarted`, `TextDelta`, `ReasoningDelta`, `ToolCallRequested`, `ToolCallDenied`, `ToolExecuting`, `ToolResultEvent`, `ContextCompacted`, `TurnCompleted`, `AgentError`) instead of printing directly — enabling the interactive Rich REPL, headless `--json` CI mode, and future UIs on the same engine.
+- **Zero-SDK Streaming Provider**: Raw `httpx` SSE client targeting `/v1/chat/completions` with fragmented tool-call delta reassembly, reasoning delta parsing (`think` disabled by default for Ollama), exponential-backoff retries, usage tracking, and native Ollama `/api/tags` model discovery. Defaults to local **`qwen3.5:4b`** and supports any OpenAI-compatible backend (`ollama`, `openai`, `openrouter`, `vllm`, `lmstudio`).
 - **Safety & Reversible Editing**: Workspace path canonicalization (blocks traversal and symlink escapes), risk-based permission modes (`plan`, `ask`, `auto-edit`, `yolo`), destructive shell command flagging, unified diff previews, pre-edit file snapshots for `/undo`, and secret redaction in traces.
-- **SQLite Persistence & Context Compaction**: Automatic session persistence under `.minicoder/sessions.db` (`--resume`, `--continue`, `minicoder sessions`), offline token budgeting, and tool-pair-safe compaction (shrinks old verbose tool outputs before summarizing older turns, never splitting a tool call from its result).
+- **SQLite Persistence & Context Compaction**: Automatic session persistence under `.minicoder/sessions.db` (`--resume`, `--continue`, `minicoder sessions`), offline token budgeting (default `4096` matching Ollama), tool-pair-safe compaction (shrinks oversized tool outputs even in short histories before summarizing older turns, never splitting a tool call from its result), and a single retry after compacting on an empty model response.
 - **10 Built-in Tools**: Filesystem inspection, exact unique-match editing, `ripgrep` search with pure-Python fallback, timeout-guarded shell execution, and read-only git inspection.
-- **Project Instructions**: Automatically loads `MINICODER.md` or `AGENTS.md` (up to 8,000 chars) from the workspace root into the system prompt.
-- **Verified Engineering Hygiene**: Strictly typed with `mypy --strict`, linted with `ruff`, and covered by 23 unit and mock-LLM integration tests.
+- **Opt-in Project Instructions**: Optionally loads `MINICODER.md` or `AGENTS.md` (up to 8,000 chars) from the workspace root into the system prompt via `--load-instructions` or `MINICODER_LOAD_INSTRUCTIONS=true`.
+- **Interactive Terminal UX**: Readline line editing, command history, and slash-command completion paired with a live Rich spinner during thinking/reasoning and tool execution.
+- **Verified Engineering Hygiene**: Strictly typed with `mypy --strict`, linted with `ruff`, and covered by 31 unit and mock-LLM integration tests.
 
 ---
 
@@ -52,13 +53,13 @@ minicoder/
 │   │   └── state.py           # Conversation history & cumulative token usage
 │   ├── cli/
 │   │   ├── app.py             # Typer commands: chat, run, models, sessions, doctor
-│   │   └── repl.py            # Interactive REPL loop and slash commands
+│   │   └── repl.py            # Interactive REPL loop, readline completion, slash commands
 │   ├── config/
 │   │   └── settings.py        # Layered TOML / env / .env / CLI settings
 │   ├── context/
 │   │   ├── budget.py          # Offline ~4 chars/token estimator
 │   │   ├── compaction.py      # Tool-pair-safe compaction & digest summary
-│   │   └── instructions.py    # MINICODER.md / AGENTS.md system prompt loader
+│   │   └── instructions.py    # Opt-in MINICODER.md / AGENTS.md system prompt loader
 │   ├── llm/
 │   │   ├── base.py            # LLMProvider protocol & normalized message/tool types
 │   │   ├── registry.py        # Provider factory
@@ -86,12 +87,14 @@ minicoder/
 │   └── ui/
 │       ├── diffs.py           # Unified diff builder & Rich Syntax renderer
 │       ├── prompts.py         # Interactive [y]es / [a]lways / [n]o approval prompt
-│       └── renderer.py        # Rich event stream renderer
+│       └── renderer.py        # Rich event stream renderer & live spinner
 └── tests/
     ├── unit/
     │   ├── test_compaction.py
     │   ├── test_git_tools.py
+    │   ├── test_instructions.py
     │   ├── test_provider.py
+    │   ├── test_renderer.py
     │   ├── test_safety.py
     │   ├── test_sessions.py
     │   └── test_tools.py
@@ -156,7 +159,7 @@ uv run minicoder sessions
 | Command | Description | Key Options |
 | :--- | :--- | :--- |
 | `minicoder` | Launches interactive `chat` (or prints version) | `--version` / `-V` |
-| `minicoder chat` | Interactive REPL session | `--model/-m`, `--base-url`, `--mode`, `--workspace/-w`, `--resume/-r`, `--continue/-c`, `--verbose/-v` |
+| `minicoder chat` | Interactive REPL session | `--model/-m`, `--base-url`, `--mode`, `--workspace/-w`, `--resume/-r`, `--continue/-c`, `--load-instructions`, `--verbose/-v` |
 | `minicoder run <prompt>` | Single non-interactive turn | Same as `chat`, plus `--json` (JSONL events to stdout) |
 | `minicoder models` | List locally installed Ollama models | `--base-url` |
 | `minicoder sessions` | Table of saved workspace sessions | `--workspace/-w`, `--limit/-n` |
@@ -237,14 +240,16 @@ Settings load with the following precedence (lowest → highest):
 | `model` | `MINICODER_MODEL` | `qwen3.5:4b` | Active model identifier |
 | `api_key` | `MINICODER_API_KEY` | `ollama` | Bearer token (any placeholder for local Ollama) |
 | `temperature` | `MINICODER_TEMPERATURE` | `0.1` | Sampling temperature (`0.0`–`2.0`) |
+| `think` | `MINICODER_THINK` | `false` | Enable Ollama thinking/reasoning output |
 | `request_timeout` | `MINICODER_REQUEST_TIMEOUT` | `120.0` | HTTP request timeout in seconds |
 | `max_retries` | `MINICODER_MAX_RETRIES` | `2` | Retries for transient HTTP/timeout errors (before streaming output) |
 | `mode` | `MINICODER_MODE` | `ask` | Permission mode (`plan`, `ask`, `auto-edit`, `yolo`) |
 | `max_turns` | `MINICODER_MAX_TURNS` | `25` | Max LLM iterations per user turn |
 | `tool_timeout` | `MINICODER_TOOL_TIMEOUT` | `30` | Default per-command timeout in seconds |
 | `max_output_chars` | `MINICODER_MAX_OUTPUT_CHARS` | `12000` | Max chars returned by a single tool call |
-| `context_window` | `MINICODER_CONTEXT_WINDOW` | `16384` | Target context window budget (estimated tokens) |
-| `compact_threshold` | `MINICODER_COMPACT_THRESHOLD` | `0.75` | Fraction of `context_window` triggering auto-compaction |
+| `context_window` | `MINICODER_CONTEXT_WINDOW` | `4096` | Target context window budget (estimated tokens; matches Ollama default) |
+| `compact_threshold` | `MINICODER_COMPACT_THRESHOLD` | `0.80` | Fraction of `context_window` triggering auto-compaction |
+| `load_instructions` | `MINICODER_LOAD_INSTRUCTIONS` | `false` | Load `MINICODER.md` or `AGENTS.md` into the system prompt |
 | `trace_enabled` | `MINICODER_TRACE_ENABLED` | `true` | Write redacted JSONL traces |
 | `state_dir_name` | `MINICODER_STATE_DIR_NAME` | `.minicoder` | Local runtime state directory (gitignored) |
 
@@ -273,7 +278,7 @@ Automatically created inside each workspace and excluded via `.gitignore`:
 ## Development & Verification
 
 ```bash
-uv run pytest               # 23 unit & mock-LLM integration tests
+uv run pytest               # 31 unit & mock-LLM integration tests
 uv run ruff check src tests # Lint & import sorting
 uv run mypy                 # Strict type checking across src/minicoder (44 files)
 ```
